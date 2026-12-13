@@ -60,6 +60,55 @@ class CaseAssemblerTest {
         assertTrue(project().at("/cases/0/fields/concomitant_drugs/value").isArray());
     }
 
+    @Test void malformedCitationsCannotGroundFieldsOrEligibility() {
+        var field = addExtracted("suspect_drug_name", List.of("drug"), "500");
+        var citation = (ObjectNode) field.at("/evidence/0");
+        citation.put("quote", 500);
+        assertEquals("unknown", project().at("/cases/0/fields/suspect_drug_name/status").asText());
+        citation.put("quote", "drug").put("context", 500);
+        assertEquals("unknown", project().at("/cases/0/fields/suspect_drug_name/status").asText());
+        citation.remove("context");
+        assertEquals("unknown", project().at("/cases/0/fields/suspect_drug_name/status").asText());
+        var event = (ObjectNode) candidate.at("/elements/event");
+        event.put("quote", 500);
+        assertTrue(project().path("cases").isEmpty());
+        event.put("quote", "event").putNull("context");
+        assertTrue(project().path("cases").isEmpty());
+    }
+
+    @Test void recoveryRequiresTextualIdsAndAnArrayOfGroundedCitations() {
+        var event = (ObjectNode) candidate.at("/elements/event");
+        event.put("quote", "unavailable").putArray("field_ids").add(123);
+        var field = addExtracted("123", List.of("rash"), "rash");
+        assertTrue(project().path("cases").isEmpty());
+        event.putArray("field_ids").add("123");
+        field.put("field_id", 123);
+        assertTrue(project().path("cases").isEmpty());
+        field.put("field_id", "123");
+        var citation = field.at("/evidence/0").deepCopy();
+        field.putObject("evidence").set("item", citation);
+        assertTrue(project().path("cases").isEmpty());
+        var evidence = field.putArray("evidence");
+        var rawCitation = evidence.addObject().put("quote", 500).put("context", "");
+        assertTrue(project().path("cases").isEmpty());
+        rawCitation.put("quote", "rash").put("context", false);
+        assertTrue(project().path("cases").isEmpty());
+        rawCitation.put("context", "");
+        event.putObject("field_ids").put("item", "123");
+        assertTrue(project().path("cases").isEmpty());
+        event.putArray("field_ids").add("123");
+        assertEquals(1, project().path("cases").size());
+    }
+
+    @Test void requiresAnEvidenceEntryForEveryListItemAndDeduplicatesSharedSpans() {
+        var list = addExtracted("event_terms", List.of("rash", "itching"), "event rash");
+        assertEquals("unknown", project().at("/cases/0/fields/event_terms/status").asText());
+        ((ArrayNode) list.get("evidence")).add(list.at("/evidence/0").deepCopy());
+        var result = project().at("/cases/0/fields/event_terms");
+        assertEquals("extracted", result.path("status").asText());
+        assertEquals(1, result.path("provenance").size());
+    }
+
     @Test void rejectsPartialPairsAndInvalidOrDuplicateFields() {
         addExtracted("suspect_drug_dose_value",List.of("500"),"500 mg");
         var age = addExtracted("patient_age_years",List.of("121"),"patient");
@@ -126,6 +175,10 @@ class CaseAssemblerTest {
                 int end = text.offsetByCodePoints(0, original.get("end").asInt());
                 ((ObjectNode) raw.get("evidence").get(i)).put("context",
                         text.substring(Math.max(0,start - 20),Math.min(text.length(),end + 20)));
+            }
+            if (value.isArray() && quotes.length == 1) {
+                var evidence = (ArrayNode) raw.get("evidence");
+                while (evidence.size() < value.size()) evidence.add(evidence.get(0).deepCopy());
             }
         }
         var elements = candidate.get("elements");

@@ -1,13 +1,13 @@
 package com.theragenx.intake.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public final class CaseAssembler {
@@ -60,8 +60,11 @@ public final class CaseAssembler {
 
     private static Map<String, List<JsonNode>> indexFields(JsonNode fields) {
         var indexed = new LinkedHashMap<String, List<JsonNode>>();
-        for (var field : fields)
-            indexed.computeIfAbsent(field.path("field_id").asText(), ignored -> new ArrayList<>()).add(field);
+        for (var field : fields) {
+            var id = field.path("field_id");
+            if (id.isTextual() && !id.textValue().isBlank())
+                indexed.computeIfAbsent(id.textValue(), ignored -> new ArrayList<>()).add(field);
+        }
         return indexed;
     }
 
@@ -81,21 +84,32 @@ public final class CaseAssembler {
         for (String key : ELEMENTS) {
             var element = elements.get(key);
             if (resolve(element, resolver).isPresent()) continue;
-            boolean recovered = false;
-            for (var id : element.path("field_ids")) {
-                var records = raw.getOrDefault(id.asText(), List.of());
-                if (records.size() != 1 || !"extracted".equals(records.getFirst().path("status").asText())) continue;
-                for (var citation : records.getFirst().path("evidence"))
-                    if (resolve(citation, resolver).isPresent()) recovered = true;
-            }
-            Catalog.require(recovered, "Unresolved case element: " + key);
+            Catalog.require(recover(element.path("field_ids"), raw, resolver), "Unresolved case element: " + key);
             flags.add("recovered_" + key + "_evidence");
         }
         return true;
     }
 
-    private static java.util.Optional<ObjectNode> resolve(JsonNode citation, EvidenceResolver resolver) {
-        return resolver.resolve(citation.path("quote").asText(""), citation.path("context").asText(""));
+    private static boolean recover(JsonNode ids, Map<String, List<JsonNode>> raw, EvidenceResolver resolver) {
+        if (!ids.isArray()) return false;
+        for (var id : ids) {
+            if (!id.isTextual()) continue;
+            var records = raw.getOrDefault(id.textValue(), List.of());
+            if (records.size() != 1) continue;
+            var record = records.getFirst();
+            var evidence = record.path("evidence");
+            if (!"extracted".equals(record.path("status").textValue()) || !evidence.isArray()) continue;
+            for (var citation : evidence)
+                if (resolve(citation, resolver).isPresent()) return true;
+        }
+        return false;
+    }
+
+    private static Optional<ObjectNode> resolve(JsonNode citation, EvidenceResolver resolver) {
+        var quote = citation.path("quote");
+        var context = citation.path("context");
+        if (!quote.isTextual() || !context.isTextual()) return Optional.empty();
+        return resolver.resolve(quote.textValue(), context.textValue());
     }
 
     private static ObjectNode project(JsonNode definition, List<JsonNode> records, EvidenceResolver resolver) {
@@ -121,7 +135,8 @@ public final class CaseAssembler {
             Catalog.require(Set.of("stated","derived").contains(basis), "Invalid extraction basis");
             var evidence = record.path("evidence");
             Catalog.require(evidence.isArray(), "Expected evidence array");
-            ArrayNode spans = Catalog.JSON.arrayNode();
+            Catalog.require(!value.isArray() || evidence.size() >= value.size(), "Missing evidence for list items");
+            var spans = new LinkedHashSet<ObjectNode>();
             for (var citation : evidence) {
                 var span = resolve(citation, resolver);
                 Catalog.require(!value.isArray() || span.isPresent(), "Unresolved list evidence");
@@ -130,7 +145,7 @@ public final class CaseAssembler {
             Catalog.require(!spans.isEmpty(), "No resolved evidence");
             result.put("status","extracted").set("value",value);
             result.put("confidence", basis.equals("derived") && confidence.equals("high") ? "medium" : confidence);
-            result.set("provenance", spans);
+            result.putArray("provenance").addAll(spans);
             if (!note.isBlank()) result.put("note",note);
             return result;
         } catch (IllegalArgumentException e) {
