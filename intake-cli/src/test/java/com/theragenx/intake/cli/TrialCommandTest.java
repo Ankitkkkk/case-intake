@@ -64,4 +64,27 @@ class TrialCommandTest {
         var result = json.readTree(root.resolve("output/bad.json").toFile());
         assertEquals("unsupported_format", result.at("/flags/0").asText());
     }
+
+    @Test void invalidResponseWritesAFlaggedFileAndFailsTheRun() throws Exception {
+        Files.writeString(root.resolve("broken.txt"), "A report");
+        var command = new TrialCommand(model -> (source, catalog) -> {
+            throw new ModelProvider.InvalidResponseException("Truncated response");
+        });
+        var error = assertThrows(IllegalStateException.class, () -> command.run(options("broken", "--live")));
+        assertTrue(error.getMessage().contains("broken"));
+        var result = json.readTree(root.resolve("output/broken.json").toFile());
+        assertEquals("unsupported_format", result.at("/flags/0").textValue());
+        assertTrue(result.path("cases").isEmpty());
+    }
+
+    @Test void transportFailurePreservesPreviousResult() throws Exception {
+        Files.writeString(root.resolve("previous.txt"), "A report");
+        Path existing = Files.writeString(Files.createDirectory(root.resolve("output")).resolve("previous.json"), "{}");
+        var command = new TrialCommand(model -> (source, catalog) -> {
+            assertEquals("test-model", model);
+            throw new IOException("Transport failed");
+        });
+        assertThrows(IOException.class, () -> command.run(options("previous", "--live", "--model=test-model")));
+        assertEquals("{}", Files.readString(existing));
+    }
 }

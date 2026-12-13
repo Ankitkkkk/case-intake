@@ -37,11 +37,16 @@ final class TrialCommand implements ApplicationRunner {
 
         JsonNode draft = null;
         String model = null;
+        ModelProvider.InvalidResponseException invalidResponse = null;
         if (source.text().isPresent()) {
             if (live) {
-                String modelId = option(args, "model", "claude-sonnet-5-5");
-                draft = liveProvider.apply(modelId).extract(source, catalog);
+                String modelId = option(args, "model", ClaudeProvider.DEFAULT_MODEL);
                 model = "anthropic/" + modelId;
+                try {
+                    draft = liveProvider.apply(modelId).extract(source, catalog);
+                } catch (ModelProvider.InvalidResponseException e) {
+                    invalidResponse = e;
+                }
             } else {
                 draft = json.readTree(Path.of(option(args, "draft", null)).toFile());
             }
@@ -51,7 +56,7 @@ final class TrialCommand implements ApplicationRunner {
         OutputWriter.write(target, result);
         if (source.text().isPresent() && result.path("flags").valueStream()
                 .anyMatch(flag -> "unsupported_format".equals(flag.textValue()))) {
-            throw new IllegalStateException("Unusable draft for " + id + ". See flags in " + target);
+            throw new IllegalStateException("Unusable draft for " + id + ". See flags in " + target, invalidResponse);
         }
         System.out.println(target + " (" + result.path("cases").size() + " cases)");
     }

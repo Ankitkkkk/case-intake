@@ -1,0 +1,33 @@
+{
+  "cases": [{
+    "label": "Example patient",
+    "elements": {
+      "patient": {"present": true, "quote": "42-year-old patient", "context": "", "field_ids": ["patient_age_years"]},
+      "reporter": {"present": true, "quote": "A pharmacist reports", "context": "", "field_ids": ["reporter_type"]},
+      "drug": {"present": true, "quote": "taking ExampleMed", "context": "", "field_ids": ["suspect_drug_name"]},
+      "event": {"present": true, "quote": "developed a rash", "context": "", "field_ids": ["event_terms"]}
+    },
+    "fields": [
+      {
+        "field_id": "patient_age_years", "status": "extracted", "values": ["42"],
+        "confidence": "high", "basis": "stated", "note": "",
+        "evidence": [{"quote": "42-year-old patient", "context": ""}]
+      },
+      {
+        "field_id": "reporter_type", "status": "extracted", "values": ["pharmacist"],
+        "confidence": "high", "basis": "stated", "note": "",
+        "evidence": [{"quote": "A pharmacist reports", "context": ""}]
+      },
+      {
+        "field_id": "suspect_drug_name", "status": "extracted", "values": ["examplemed"],
+        "confidence": "high", "basis": "stated", "note": "",
+        "evidence": [{"quote": "taking ExampleMed", "context": ""}]
+      },
+      {
+        "field_id": "event_terms", "status": "extracted", "values": ["rash"],
+        "confidence": "high", "basis": "stated", "note": "",
+        "evidence": [{"quote": "developed a rash", "context": ""}]
+      }
+    ]
+  }]
+}
