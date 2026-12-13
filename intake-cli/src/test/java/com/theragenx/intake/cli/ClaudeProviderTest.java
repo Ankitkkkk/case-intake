@@ -157,31 +157,31 @@ class ClaudeProviderTest {
         server.verify();
     }
 
-    @Test void malformedDataSelectsTheFinalAttempt() throws Exception {
+    @Test void malformedDataStagesTheFinalAttempt() throws Exception {
         for (String body : List.of("bad json", response("end_turn","{} trailing"), response("end_turn","{\"cases\":[null]}")))
             server.expect(r -> {}).andRespond(withSuccess(body,MediaType.APPLICATION_JSON));
-        assertThrows(ModelProvider.InvalidResponseException.class,
-                () -> provider(10,100000,100000).extract(SOURCE,catalog()));
+        var staged = provider(10,100000,100000).stage(SOURCE,catalog());
+        assertNotNull(staged.failure());
+        assertNull(staged.draft());
         assertEquals(3, records().size());
-        try (var paths = Files.walk(fixtures)) {
-            assertEquals("attempt-00000003.json", Files.readString(paths.filter(p -> p.getFileName().toString().equals("selected")).findFirst().orElseThrow()));
-        }
+        assertEquals("attempt-00000003.json",staged.attempt().getFileName().toString());
+        assertFalse(Files.exists(staged.attempt().resolveSibling("selected")));
         server.verify();
     }
 
-    @Test void terminalResponseReplacesSelectionAndHttpFailurePreservesIt() throws Exception {
+    @Test void stagingResponsesLeavesSelectionToPublisher() throws Exception {
         server.expect(r -> {}).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
         server.expect(r -> {}).andRespond(withSuccess(response("refusal",""),MediaType.APPLICATION_JSON));
         server.expect(r -> {}).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
         var provider = provider(10,100000,100000);
-        provider.extract(SOURCE,catalog());
-        assertThrows(ModelProvider.InvalidResponseException.class,()->provider.extract(SOURCE,catalog()));
+        var first = provider.stage(SOURCE,catalog());
+        var second = provider.stage(SOURCE,catalog());
+        assertNull(first.failure());
+        assertNotNull(second.failure());
+        assertEquals("attempt-00000001.json",first.attempt().getFileName().toString());
+        assertEquals("attempt-00000002.json",second.attempt().getFileName().toString());
         assertThrows(IOException.class,()->provider.extract(SOURCE,catalog()));
-        try (var paths = Files.walk(fixtures)) {
-            var marker = paths.filter(p -> p.getFileName().toString().equals("selected")).findFirst().orElseThrow();
-            assertEquals("attempt-00000002.json",Files.readString(marker));
-            assertTrue(Files.exists(marker.resolveSibling("attempt-00000002.json")));
-        }
+        assertFalse(Files.exists(second.attempt().resolveSibling("selected")));
     }
 
     @Test void dailyExhaustionBlocksFurtherCallsAndUnsafeIdsNeverSend() throws Exception {

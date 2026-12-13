@@ -52,6 +52,7 @@ public final class ClaudeProvider implements ModelProvider {
 
     public static ClaudeProvider create(String baseUrl, String model, String apiKey, Path fixtures,
                                        Limits limits, Duration connectTimeout, Duration readTimeout, String effort) {
+        requireCredential(apiKey);
         if (connectTimeout.isNegative() || connectTimeout.isZero() || readTimeout.isNegative() || readTimeout.isZero())
             throw new IllegalArgumentException("Connect and read timeouts must be positive");
         var http = HttpClient.newBuilder().connectTimeout(connectTimeout).followRedirects(HttpClient.Redirect.NEVER).build();
@@ -62,7 +63,7 @@ public final class ClaudeProvider implements ModelProvider {
     }
 
     ClaudeProvider(RestClient client, String model, String key, Path fixtures, Limits limits, String effort, Delay delay, LongSupplier clock) {
-        if (key == null || key.isBlank()) throw new IllegalArgumentException("Missing Claude API credential");
+        requireCredential(key);
         this.client = client;
         this.model = model == null || model.isBlank() ? DEFAULT_MODEL : model;
         if (effort == null || !EFFORTS.contains(effort)) throw new IllegalArgumentException("Invalid Claude effort");
@@ -74,7 +75,17 @@ public final class ClaudeProvider implements ModelProvider {
         this.clock = clock;
     }
 
-    @Override public synchronized JsonNode extract(SourceDocument source, Catalog catalog) throws IOException {
+    private static void requireCredential(String key) {
+        if (key == null || key.isBlank()) throw new IllegalArgumentException("Missing Claude API credential");
+    }
+
+    @Override public JsonNode extract(SourceDocument source, Catalog catalog) throws IOException {
+        var recorded = stage(source, catalog);
+        if (recorded.failure() != null) throw recorded.failure();
+        return recorded.draft();
+    }
+
+    @Override public synchronized RecordedDraft stage(SourceDocument source, Catalog catalog) throws IOException {
         if (source.text().isEmpty()) throw new IOException("Missing source text");
         recordings.validateId(source.id());
         String request = ExtractionRequest.body(model,limits.outputTokens(),effort,source,catalog).toString();
@@ -110,18 +121,15 @@ public final class ClaudeProvider implements ModelProvider {
             try {
                 draft = parseResponse(response.body);
             } catch (InvalidResponseException e) {
-                RecordingStore.select(attempt);
-                throw e;
+                return new RecordedDraft(null, attempt, e);
             } catch (IOException e) {
                 if (i == 2) {
-                    RecordingStore.select(attempt);
-                    throw new InvalidResponseException("Malformed Claude response after retries");
+                    return new RecordedDraft(null, attempt, new InvalidResponseException("Malformed Claude response after retries"));
                 }
                 pause(1000L << i);
                 continue;
             }
-            RecordingStore.select(attempt);
-            return draft;
+            return new RecordedDraft(draft, attempt, null);
         }
         throw new AssertionError("Retry bound exceeded");
     }

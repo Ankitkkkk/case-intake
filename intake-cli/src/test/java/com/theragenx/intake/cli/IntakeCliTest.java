@@ -29,4 +29,24 @@ class IntakeCliTest {
                 text.offsetByCodePoints(0, span.get("start").intValue()),
                 text.offsetByCodePoints(0, span.get("end").intValue())));
     }
+
+    @Test void missingCredentialsGiveASingleLineAndNonzeroExit(@TempDir Path output) throws Exception {
+        Path log = output.resolve("trial.log");
+        var command = new ProcessBuilder(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), IntakeCli.class.getName(),
+                "--documents=src/test/resources/trial", "--catalog=../catalog/field_catalog.json",
+                "--id=demo", "--live", "--out=" + output);
+        command.environment().clear();
+        command.redirectErrorStream(true).redirectOutput(log.toFile());
+        var process = command.start();
+        try {
+            assertTrue(process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals(1, process.exitValue());
+            assertEquals("Intake: Missing Claude API credential", Files.readString(log).strip());
+            assertFalse(Files.exists(output.resolve("demo.json")));
+        } finally {
+            process.destroyForcibly();
+        }
+    }
 }

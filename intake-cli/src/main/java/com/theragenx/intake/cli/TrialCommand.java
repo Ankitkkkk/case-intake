@@ -6,14 +6,13 @@ import com.theragenx.intake.core.CaseAssembler;
 import com.theragenx.intake.core.Catalog;
 import com.theragenx.intake.core.SourceDocument;
 import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.function.Function;
 
 /** Process a single document. Credentials and the live adapter are loaded only on explicit opt-in. */
-final class TrialCommand implements ApplicationRunner {
+final class TrialCommand {
     private final ObjectMapper json = new ObjectMapper();
     private final Function<String, ModelProvider> liveProvider;
 
@@ -21,7 +20,6 @@ final class TrialCommand implements ApplicationRunner {
         this.liveProvider = liveProvider;
     }
 
-    @Override
     public void run(ApplicationArguments args) throws IOException {
         boolean live = args.containsOption("live");
         if (live == args.containsOption("draft") || (live && !args.getOptionValues("live").isEmpty())) {
@@ -37,26 +35,23 @@ final class TrialCommand implements ApplicationRunner {
 
         JsonNode draft = null;
         String model = null;
-        ModelProvider.InvalidResponseException invalidResponse = null;
+        ModelProvider.RecordedDraft recorded = null;
         if (source.text().isPresent()) {
             if (live) {
                 String modelId = option(args, "model", ClaudeProvider.DEFAULT_MODEL);
                 model = ClaudeProvider.PROVIDER_NAME + "/" + modelId;
-                try {
-                    draft = liveProvider.apply(modelId).extract(source, catalog);
-                } catch (ModelProvider.InvalidResponseException e) {
-                    invalidResponse = e;
-                }
+                recorded = liveProvider.apply(modelId).stage(source, catalog);
+                draft = recorded.draft();
             } else {
                 draft = json.readTree(Path.of(option(args, "draft", null)).toFile());
             }
         }
         var result = CaseAssembler.assemble(source, catalog, draft, model);
         Path target = out.resolve(source.id() + ".json");
-        OutputWriter.write(target, result);
+        OutputWriter.write(target, result, recorded == null ? null : recorded.attempt());
         if (source.text().isPresent() && result.path("flags").valueStream()
                 .anyMatch(flag -> "unsupported_format".equals(flag.textValue()))) {
-            throw new IllegalStateException("Unusable draft for " + id + ". See flags in " + target, invalidResponse);
+            throw new IllegalStateException("Unusable draft for " + id + ". See flags in " + target, recorded == null ? null : recorded.failure());
         }
         int count = result.path("cases").size();
         System.out.println(target + " (" + count + (count == 1 ? " case)" : " cases)"));
