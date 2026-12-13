@@ -1,0 +1,21 @@
+# Workspace-only Git metadata and correspondence
+/.git-local/
+/original-email/
+
+# Local credentials and review decisions
+.env
+.env.*
+!.env.example
+/.codex/
+/.aws/
+/.reviews/
+
+# Build output and editor files
+target/
+node_modules/
+dist/
+coverage/
+.idea/
+*.iml
+.DS_Store
+__pycache__/
