@@ -1,0 +1,152 @@
+package com.theragenx.intake.cli;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.theragenx.intake.core.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.*;
+import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ClaudeProviderTest {
+    static final ObjectMapper JSON = new ObjectMapper();
+    static final SourceDocument SOURCE = new SourceDocument("sample", Optional.of("Patient Jo reported rash after X."));
+    static final String KEY = "dummy-credential-for-stub";
+    @TempDir Path fixtures;
+    RestClient.Builder client = RestClient.builder().baseUrl("http://localhost");
+    MockRestServiceServer server = MockRestServiceServer.bindTo(client).build();
+    List<Long> delays = new ArrayList<>();
+
+    ClaudeProvider provider(int rpm, long tpm, long daily) {
+        return new ClaudeProvider(client.build(), "stub-model", KEY, fixtures,
+                new ClaudeProvider.Limits(rpm, tpm, daily, 300), delays::add, () -> 0L);
+    }
+
+    static Catalog catalog() {
+        var root = JSON.createObjectNode().put("catalog_version", "test");
+        var fields = root.putArray("fields");
+        var types = List.of("string","coded","number","date","integer","string_list","coded_multi");
+        for (int i = 0; i < 30; i++) {
+            String type = types.get(i % types.size());
+            var field = fields.addObject().put("type", type).put("id", "field_" + i);
+            if (type.startsWith("coded")) field.putArray("options").addObject().put("code","x");
+        }
+        return Catalog.parse(root);
+    }
+
+    @Test void schemaIsClosedAndCatalogDriven() {
+        var schema = ExtractionRequest.schema(catalog());
+        checkClosed(schema);
+        var ids = schema.at("/properties/cases/items/properties/fields/items/properties/field_id/enum");
+        assertEquals(30, ids.size());
+        for (int i = 0; i < 30; i++) assertEquals("field_" + i, ids.get(i).asText());
+    }
+
+    void checkClosed(JsonNode schema) {
+        assertTrue(schema.path("type").isTextual());
+        assertFalse(schema.has("oneOf") || schema.has("anyOf"));
+        if (schema.has("properties")) {
+            var properties = new HashSet<String>();
+            schema.get("properties").fieldNames().forEachRemaining(properties::add);
+            var required = new HashSet<String>();
+            schema.path("required").forEach(id -> required.add(id.asText()));
+            assertEquals(properties, required);
+            assertEquals(false, schema.get("additionalProperties").asBoolean());
+            schema.get("properties").forEach(this::checkClosed);
+        }
+        if (schema.has("items")) checkClosed(schema.get("items"));
+    }
+
+    static String response(String reason, String draft) {
+        var msg = JSON.createObjectNode().put("stop_reason", reason);
+        var blocks = msg.putArray("content");
+        blocks.addObject().put("type","thinking").put("thinking","irrelevant");
+        blocks.addObject().put("type","text").put("text",draft);
+        return "  " + msg + "\n";
+    }
+
+    static final String EMPTY = "{\"cases\":[]}";
+    List<JsonNode> records() throws IOException {
+        try (var paths = Files.walk(fixtures)) {
+            return paths.filter(Files::isRegularFile).sorted().map(p -> {
+                try { return JSON.readTree(Files.readString(p)); }
+                catch (IOException e) { throw new UncheckedIOException(e); }
+            }).toList();
+        }
+    }
+
+    @Test void retriesAndRecordsExactExchangeAndGroundsCase() throws Exception {
+        var draft = JSON.createObjectNode();
+        var candidate = draft.putArray("cases").addObject().put("label","Jo");
+        var elements = candidate.putObject("elements");
+        for (String name : List.of("patient","reporter","drug","event"))
+            elements.putObject(name).put("present",true).put("quote", SOURCE.text().get()).put("context","").putArray("field_ids");
+        var field = candidate.putArray("fields").addObject().put("field_id","field_0").put("status","extracted")
+                .put("basis","stated").put("confidence","high").put("note","");
+        field.putArray("values").add("Jo");
+        field.putArray("evidence").addObject().put("quote","Jo").put("context","");
+        String answer = response("end_turn",draft.toString());
+        var seen = new AtomicReference<String>();
+        server.expect(r -> {}).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After","2").body("oops " + KEY));
+        server.expect(r -> {
+            assertEquals("/v1/messages", r.getURI().getPath());
+            assertEquals(HttpMethod.POST,r.getMethod());
+            assertEquals(KEY,r.getHeaders().getFirst("x-api-key"));
+            assertEquals("2026-10-21",r.getHeaders().getFirst("anthropic-version"));
+            seen.set(((MockClientHttpRequest)r).getBodyAsString(StandardCharsets.UTF_8));
+        }).andRespond(withSuccess(answer,MediaType.APPLICATION_JSON));
+        var selected = provider(10,100000,100000).extract(SOURCE,catalog());
+        var assembled = CaseAssembler.assemble(SOURCE,catalog(),selected,"stub-model");
+        assertEquals("Jo",assembled.at("/cases/0/fields/field_0/value").asText());
+        var records = records();
+        assertEquals(2,records.size());
+        assertFalse(records.toString().contains(KEY));
+        assertEquals(seen.get(),records.getLast().get("request").textValue());
+        assertEquals(answer,records.getLast().get("response").textValue());
+        assertTrue(delays.contains(2000L));
+        var body = JSON.readTree(seen.get());
+        assertEquals("json_schema",body.at("/output_config/format/type").asText());
+        assertEquals(SOURCE.text().get(),body.at("/messages/0/content").asText());
+        assertFalse(body.has("tools") || body.has("temperature") || body.has("thinking"));
+        server.verify();
+    }
+
+    @Test void badKeyAndDailyBudgetFailBeforeTransport() {
+        assertThrows(IllegalArgumentException.class, () -> ClaudeProvider.create("http://localhost","model"," ",fixtures));
+        assertThrows(IOException.class, () -> provider(30,100000,1).extract(SOURCE,catalog()));
+        server.verify();
+    }
+
+    @Test void refusalAndTruncationAreRecordedFailures() throws Exception {
+        for (String reason : List.of("refusal","max_tokens")) {
+            var builder = RestClient.builder().baseUrl("http://localhost");
+            var stub = MockRestServiceServer.bindTo(builder).build();
+            stub.expect(r -> {}).andRespond(withSuccess(response(reason,EMPTY),MediaType.APPLICATION_JSON));
+            var p = new ClaudeProvider(builder.build(),"model",KEY,fixtures,new ClaudeProvider.Limits(10,100000,100000,300),delays::add,()->0L);
+            assertThrows(IOException.class,()->p.extract(SOURCE,catalog()));
+            stub.verify();
+        }
+        assertEquals(2,records().size());
+    }
+
+    @Test void dropsAndMalformedDraftRetryWithinRequestBudget() throws Exception {
+        server.expect(r -> {}).andRespond(r -> {throw new java.net.SocketTimeoutException(KEY);});
+        server.expect(r -> {}).andRespond(withSuccess(response("end_turn","{}"),MediaType.APPLICATION_JSON));
+        server.expect(r -> {}).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
+        assertEquals(JSON.readTree(EMPTY),provider(1,100000,100000).extract(SOURCE,catalog()));
+        assertEquals(3,records().size());
+        assertFalse(records().toString().contains(KEY));
+        assertTrue(delays.stream().anyMatch(ms -> ms >= 59000));
+        server.verify();
+    }
+}
