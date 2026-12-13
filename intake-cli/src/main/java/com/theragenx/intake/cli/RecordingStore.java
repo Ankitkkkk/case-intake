@@ -31,7 +31,7 @@ final class RecordingStore {
         } catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
         Path dir = Files.createDirectories(root.resolve("extract").resolve(id).resolve(digest));
         var record = ExtractionRequest.JSON.createObjectNode().put("operation","extract")
-                .put("source_id",id).put("source_digest",digest).put("provider","claude")
+                .put("source_id",id).put("source_digest",digest).put("provider",ClaudeProvider.PROVIDER_NAME)
                 .put("model",clean(model)).put("request",clean(request));
         if (status == null) record.put("transport_failure","Transport failure");
         else record.put("status",status).put("response",clean(response));

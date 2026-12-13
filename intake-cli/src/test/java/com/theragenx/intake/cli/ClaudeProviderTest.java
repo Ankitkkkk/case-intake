@@ -29,7 +29,7 @@ class ClaudeProviderTest {
 
     ClaudeProvider provider(int rpm, long tpm, long daily) {
         return new ClaudeProvider(client.build(), "stub-model", KEY, fixtures,
-                new ClaudeProvider.Limits(rpm, tpm, daily, 300), delays::add, () -> 0L);
+                new ClaudeProvider.Limits(rpm, tpm, daily, 300), "medium", delays::add, () -> 0L);
     }
 
     static Catalog catalog() {
@@ -106,6 +106,11 @@ class ClaudeProviderTest {
             seen.set(((MockClientHttpRequest)r).getBodyAsString(StandardCharsets.UTF_8));
         }).andRespond(withSuccess(answer,MediaType.APPLICATION_JSON));
         var selected = provider(10,100000,100000).extract(SOURCE,catalog());
+        field.put("field_id","retired_field");
+        var replayDraft = ClaudeProvider.parseResponse(response("end_turn",draft.toString()));
+        assertEquals("retired_field",replayDraft.at("/cases/0/fields/0/field_id").asText());
+        field.put("confidence",false);
+        assertThrows(IOException.class, () -> ClaudeProvider.parseResponse(response("end_turn",draft.toString())));
         var assembled = CaseAssembler.assemble(SOURCE,catalog(),selected,"stub-model");
         assertEquals("Jo",assembled.at("/cases/0/fields/field_0/value").asText());
         var records = records();
@@ -115,6 +120,8 @@ class ClaudeProviderTest {
         assertEquals(answer,records.getLast().get("response").textValue());
         assertTrue(delays.contains(2000L));
         var body = JSON.readTree(seen.get());
+        assertEquals("anthropic",records.getLast().path("provider").asText());
+        assertEquals("medium",body.at("/output_config/effort").asText());
         assertEquals("json_schema",body.at("/output_config/format/type").asText());
         assertEquals(SOURCE.text().get(),body.at("/messages/0/content").asText());
         assertFalse(body.has("tools") || body.has("temperature") || body.has("thinking"));
@@ -132,7 +139,7 @@ class ClaudeProviderTest {
             var builder = RestClient.builder().baseUrl("http://localhost");
             var stub = MockRestServiceServer.bindTo(builder).build();
             stub.expect(r -> {}).andRespond(withSuccess(response(reason,EMPTY),MediaType.APPLICATION_JSON));
-            var p = new ClaudeProvider(builder.build(),"model",KEY,fixtures,new ClaudeProvider.Limits(10,100000,100000,300),delays::add,()->0L);
+            var p = new ClaudeProvider(builder.build(),"model",KEY,fixtures,new ClaudeProvider.Limits(10,100000,100000,300),"medium",delays::add,()->0L);
             assertThrows(IOException.class,()->p.extract(SOURCE,catalog()));
             stub.verify();
         }
@@ -141,7 +148,7 @@ class ClaudeProviderTest {
 
     @Test void dropsAndMalformedDraftRetryWithinRequestBudget() throws Exception {
         server.expect(r -> {}).andRespond(r -> {throw new java.net.SocketTimeoutException(KEY);});
-        server.expect(r -> {}).andRespond(withSuccess(response("end_turn","{}"),MediaType.APPLICATION_JSON));
+        server.expect(r -> {}).andRespond(withSuccess(response("end_turn","{\"cases\":[null]}"),MediaType.APPLICATION_JSON));
         server.expect(r -> {}).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
         assertEquals(JSON.readTree(EMPTY),provider(1,100000,100000).extract(SOURCE,catalog()));
         assertEquals(3,records().size());
@@ -150,27 +157,29 @@ class ClaudeProviderTest {
         server.verify();
     }
 
-    @Test void malformedDataNeverSelectsAnAttempt() throws Exception {
-        for (String body : List.of("bad json", response("end_turn","{} trailing"), "{}"))
+    @Test void malformedDataSelectsTheFinalAttempt() throws Exception {
+        for (String body : List.of("bad json", response("end_turn","{} trailing"), response("end_turn","{\"cases\":[null]}")))
             server.expect(r -> {}).andRespond(withSuccess(body,MediaType.APPLICATION_JSON));
         assertThrows(ModelProvider.InvalidResponseException.class,
                 () -> provider(10,100000,100000).extract(SOURCE,catalog()));
         assertEquals(3, records().size());
         try (var paths = Files.walk(fixtures)) {
-            assertFalse(paths.anyMatch(p -> p.getFileName().toString().equals("selected")));
+            assertEquals("attempt-00000003.json", Files.readString(paths.filter(p -> p.getFileName().toString().equals("selected")).findFirst().orElseThrow()));
         }
         server.verify();
     }
 
-    @Test void selectionsSurviveSubsequentFailedRuns() throws Exception {
+    @Test void terminalResponseReplacesSelectionAndHttpFailurePreservesIt() throws Exception {
         server.expect(r -> {}).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
         server.expect(r -> {}).andRespond(withSuccess(response("refusal",""),MediaType.APPLICATION_JSON));
+        server.expect(r -> {}).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
         var provider = provider(10,100000,100000);
         provider.extract(SOURCE,catalog());
         assertThrows(ModelProvider.InvalidResponseException.class,()->provider.extract(SOURCE,catalog()));
+        assertThrows(IOException.class,()->provider.extract(SOURCE,catalog()));
         try (var paths = Files.walk(fixtures)) {
             var marker = paths.filter(p -> p.getFileName().toString().equals("selected")).findFirst().orElseThrow();
-            assertEquals("attempt-00000001.json",Files.readString(marker));
+            assertEquals("attempt-00000002.json",Files.readString(marker));
             assertTrue(Files.exists(marker.resolveSibling("attempt-00000002.json")));
         }
     }
@@ -190,13 +199,32 @@ class ClaudeProviderTest {
         var zero = java.time.Duration.ZERO;
         var limits = new ClaudeProvider.Limits(10,10000,10000,300);
         assertThrows(IllegalArgumentException.class, () -> ClaudeProvider.create("http://localhost","test",KEY,
-                fixtures,limits,zero,positive));
+                fixtures,limits,zero,positive,"medium"));
         assertThrows(IllegalArgumentException.class, () -> ClaudeProvider.create("http://localhost","test",KEY,
-                fixtures,limits,positive,zero));
+                fixtures,limits,positive,zero,"medium"));
+    }
+
+    @Test void effortConfigurationAndPublishedDefaults() throws Exception {
+        assertEquals(32000,ClaudeProvider.DEFAULT_LIMITS.outputTokens());
+        assertEquals(java.time.Duration.ofSeconds(600),ClaudeProvider.DEFAULT_READ_TIMEOUT);
+        var limits = new ClaudeProvider.Limits(10,100000,100000,300);
+        assertThrows(IllegalArgumentException.class,
+                () -> new ClaudeProvider(client.build(),"model",KEY,fixtures,limits,"other",delays::add,()->0L));
+        var provider = new ClaudeProvider(client.build(),"model",KEY,fixtures,limits,"high",delays::add,()->0L);
+        server.expect(r -> {
+            var body = JSON.readTree(((MockClientHttpRequest)r).getBodyAsString(StandardCharsets.UTF_8));
+            assertEquals("high",body.at("/output_config/effort").asText());
+            assertEquals(300,body.get("max_tokens").intValue());
+            String prompt = body.path("system").asText();
+            for (String required : List.of("54-year-old","500 mg","_value","_unit","three normalized characters"))
+                assertTrue(prompt.contains(required));
+        }).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
+        provider.extract(SOURCE,catalog());
+        server.verify();
     }
 
     @Test void tokenWindowWaitsBeforeSecondRequest() throws Exception {
-        var request = ExtractionRequest.body("stub-model",300,SOURCE,catalog()).toString();
+        var request = ExtractionRequest.body("stub-model",300,"medium",SOURCE,catalog()).toString();
         long tokens = request.getBytes(StandardCharsets.UTF_8).length + 300;
         var provider = provider(10,tokens,2*tokens);
         for (int i=0; i<2; i++)

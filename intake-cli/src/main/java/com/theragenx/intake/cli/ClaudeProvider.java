@@ -1,6 +1,9 @@
 package com.theragenx.intake.cli;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import com.theragenx.intake.core.Catalog;
 import com.theragenx.intake.core.SourceDocument;
 import java.io.IOException;
@@ -18,6 +21,14 @@ import org.springframework.web.client.*;
 
 public final class ClaudeProvider implements ModelProvider {
     public static final String DEFAULT_MODEL = "claude-sonnet-5-5";
+    public static final String PROVIDER_NAME = "anthropic";
+    static final java.util.Set<String> EFFORTS = java.util.Set.of("low","medium","high","xhigh","max");
+    public static final String DEFAULT_EFFORT = "medium";
+    public static final Limits DEFAULT_LIMITS = new Limits(30,200_000,2_000_000,32000);
+    public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    public static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(600);
+    private static final Schema WIRE_SCHEMA = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_7)
+            .getSchema(ExtractionRequest.wireSchema());
     public record Limits(int requestsPerMinute, long tokensPerMinute, long tokensPerDay, int outputTokens) {
         public Limits {
             if (requestsPerMinute < 1 || tokensPerMinute < 1 || tokensPerDay < 1 || outputTokens < 1)
@@ -27,7 +38,7 @@ public final class ClaudeProvider implements ModelProvider {
     interface Delay { void sleep(long millis) throws InterruptedException; }
     private record Response(int status, String body, String retryAfter) {}
     private final RestClient client;
-    private final String model, key;
+    private final String model, key, effort;
     private final RecordingStore recordings;
     private final Limits limits;
     private final Delay delay;
@@ -35,25 +46,27 @@ public final class ClaudeProvider implements ModelProvider {
     private long minuteStart = -1, minuteTokens, requests, day = -1, dayTokens, logicalTime;
 
     public static ClaudeProvider create(String baseUrl, String model, String apiKey, Path fixtures) {
-        return create(baseUrl, model, apiKey, fixtures, new Limits(30,200_000,2_000_000,8192),
-                Duration.ofSeconds(10),Duration.ofSeconds(120));
+        return create(baseUrl, model, apiKey, fixtures, DEFAULT_LIMITS,
+                DEFAULT_CONNECT_TIMEOUT,DEFAULT_READ_TIMEOUT,DEFAULT_EFFORT);
     }
 
     public static ClaudeProvider create(String baseUrl, String model, String apiKey, Path fixtures,
-                                       Limits limits, Duration connectTimeout, Duration readTimeout) {
+                                       Limits limits, Duration connectTimeout, Duration readTimeout, String effort) {
         if (connectTimeout.isNegative() || connectTimeout.isZero() || readTimeout.isNegative() || readTimeout.isZero())
             throw new IllegalArgumentException("Connect and read timeouts must be positive");
         var http = HttpClient.newBuilder().connectTimeout(connectTimeout).followRedirects(HttpClient.Redirect.NEVER).build();
         var factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(readTimeout);
         var client = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
-        return new ClaudeProvider(client, model, apiKey, fixtures, limits, Thread::sleep, System::currentTimeMillis);
+        return new ClaudeProvider(client, model, apiKey, fixtures, limits, effort, Thread::sleep, System::currentTimeMillis);
     }
 
-    ClaudeProvider(RestClient client, String model, String key, Path fixtures, Limits limits, Delay delay, LongSupplier clock) {
+    ClaudeProvider(RestClient client, String model, String key, Path fixtures, Limits limits, String effort, Delay delay, LongSupplier clock) {
         if (key == null || key.isBlank()) throw new IllegalArgumentException("Missing Claude API credential");
         this.client = client;
         this.model = model == null || model.isBlank() ? DEFAULT_MODEL : model;
+        if (effort == null || !EFFORTS.contains(effort)) throw new IllegalArgumentException("Invalid Claude effort");
+        this.effort = effort;
         this.key = key;
         this.recordings = new RecordingStore(fixtures,key);
         this.limits = limits;
@@ -64,7 +77,7 @@ public final class ClaudeProvider implements ModelProvider {
     @Override public synchronized JsonNode extract(SourceDocument source, Catalog catalog) throws IOException {
         if (source.text().isEmpty()) throw new IOException("Missing source text");
         recordings.validateId(source.id());
-        String request = ExtractionRequest.body(model,limits.outputTokens(),source,catalog).toString();
+        String request = ExtractionRequest.body(model,limits.outputTokens(),effort,source,catalog).toString();
         byte[] bytes = request.getBytes(StandardCharsets.UTF_8);
         for (int i = 0; i < 3; i++) {
             // Conservatively reserve one input token per UTF-8 byte plus the maximum completion.
@@ -95,24 +108,15 @@ public final class ClaudeProvider implements ModelProvider {
             }
             JsonNode draft;
             try {
-                var envelope = ExtractionRequest.JSON.readTree(response.body);
-                if (envelope == null) throw new IOException();
-                var reason = envelope.path("stop_reason");
-                if (reason.isTextual() && !reason.asText().equals("end_turn"))
-                    throw new InvalidResponseException("Claude did not complete extraction");
-                var content = envelope.path("content");
-                if (!reason.isTextual() || !content.isArray()) throw new IOException();
-                var text = new StringBuilder();
-                for (var block : content)
-                    if (block.path("type").asText().equals("text") && block.path("text").isTextual())
-                        text.append(block.get("text").textValue());
-                draft = ExtractionRequest.JSON.readTree(text.toString());
-                if (draft == null || !draft.path("cases").isArray()) throw new IOException();
-
+                draft = parseResponse(response.body);
             } catch (InvalidResponseException e) {
+                RecordingStore.select(attempt);
                 throw e;
             } catch (IOException e) {
-                if (i == 2) throw new InvalidResponseException("Malformed Claude response after retries");
+                if (i == 2) {
+                    RecordingStore.select(attempt);
+                    throw new InvalidResponseException("Malformed Claude response after retries");
+                }
                 pause(1000L << i);
                 continue;
             }
@@ -120,6 +124,38 @@ public final class ClaudeProvider implements ModelProvider {
             return draft;
         }
         throw new AssertionError("Retry bound exceeded");
+    }
+
+    public static JsonNode parseResponse(String body) throws IOException {
+        JsonNode envelope = readJson(body);
+        var reason = envelope.path("stop_reason");
+        if (!reason.isTextual()) throw new IOException("Missing Claude stop reason");
+        if (!reason.asText().equals("end_turn"))
+            throw new InvalidResponseException("Claude did not complete extraction");
+        var content = envelope.path("content");
+        if (!content.isArray()) throw new IOException("Missing Claude content");
+        var text = new StringBuilder();
+        for (var block : content) {
+            if (block.path("type").asText().equals("text")) {
+                if (!block.path("text").isTextual()) throw new IOException("Invalid Claude text block");
+                text.append(block.get("text").textValue());
+            }
+        }
+        JsonNode draft = readJson(text.toString());
+        if (!WIRE_SCHEMA.validate(draft).isEmpty()) throw new IOException("Invalid extraction draft structure");
+        return draft;
+    }
+
+    private static JsonNode readJson(String text) throws IOException {
+        if (text != null) {
+            try {
+                var value = ExtractionRequest.JSON.readTree(text);
+                if (value != null && !value.isMissingNode()) return value;
+            } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+                // Parser diagnostics may contain raw provider content.
+            }
+        }
+        throw new IOException("Malformed Claude JSON");
     }
 
     private static boolean dailyExhausted(String body) {

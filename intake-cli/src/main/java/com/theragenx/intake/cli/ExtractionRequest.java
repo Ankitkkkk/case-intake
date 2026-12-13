@@ -17,6 +17,9 @@ final class ExtractionRequest {
             scalar in a verbatim quote with disambiguating surrounding context. For each extracted list item
             supply one evidence entry in the same order, repeating shared quotes when necessary. An explicitly
             empty string list also needs evidence. Include supporting catalog IDs for each eligibility element.
+            Quote whole words and numbers with at least three normalized characters, such as "54-year-old"
+            or "500 mg". For matching numeric _value and coded _unit fields, provide evidence for both.
+            Withhold both and explain any partial pair when the report supports only one.
             Keep negated symptoms separate from observed reactions. Distinguish suspect medicines from
             concomitants and from medicines used to treat the reaction. Never guess ambiguous dates or values.
             Use one string per value, catalog option codes and ISO dates. Use unknown for unreported values
@@ -24,19 +27,25 @@ final class ExtractionRequest {
             values and none for basis and confidence. Cap derived confidence at medium.
             """;
 
-    static ObjectNode body(String model, int maxTokens, SourceDocument source, Catalog catalog) {
+    static ObjectNode body(String model, int maxTokens, String effort, SourceDocument source, Catalog catalog) {
         var body = JSON.createObjectNode().put("model", model).put("max_tokens", maxTokens)
                 .put("system", RULES + "\nTrusted catalog:\n" + catalog.json());
         body.putArray("messages").addObject().put("role","user").put("content", source.text().orElseThrow());
-        body.putObject("output_config").putObject("format").put("type","json_schema").set("schema",schema(catalog));
+        body.putObject("output_config").put("effort",effort).putObject("format").put("type","json_schema").set("schema",schema(catalog));
         return body;
     }
 
     static ObjectNode schema(Catalog catalog) {
-        var string = type("string");
         var id = type("string");
         var ids = id.putArray("enum");
         catalog.json().get("fields").forEach(field -> ids.add(field.get("id")));
+        return draftSchema(id);
+    }
+
+    static ObjectNode wireSchema() { return draftSchema(type("string")); }
+
+    private static ObjectNode draftSchema(ObjectNode id) {
+        var string = type("string");
         var element = object("present",type("boolean"),"quote",string,"context",string,"field_ids",array(id));
         var elements = object("patient",element,"reporter",element,"drug",element,"event",element);
         var evidence = object("quote",string,"context",string);
