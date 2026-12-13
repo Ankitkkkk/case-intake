@@ -6,8 +6,6 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.annotation.Bean;
 
-import java.nio.file.Path;
-
 @SpringBootConfiguration(proxyBeanMethods = false)
 public class IntakeCli {
     public static void main(String[] args) {
@@ -20,9 +18,7 @@ public class IntakeCli {
 
     @Bean
     TrialCommand trialCommand() {
-        return new TrialCommand(model -> ClaudeProvider.create(
-                System.getenv().getOrDefault("ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
-                model, System.getenv("ANTHROPIC_API_KEY"),
-                Path.of(System.getenv().getOrDefault("INTAKE_FIXTURES", "fixtures"))));
+        return new TrialCommand(model -> LiveSettings.from(System.getenv())
+                .open(model, System.getenv("ANTHROPIC_API_KEY")));
     }
 }

@@ -41,7 +41,7 @@ final class TrialCommand implements ApplicationRunner {
         if (source.text().isPresent()) {
             if (live) {
                 String modelId = option(args, "model", ClaudeProvider.DEFAULT_MODEL);
-                model = "anthropic/" + modelId;
+                model = ClaudeProvider.PROVIDER_NAME + "/" + modelId;
                 try {
                     draft = liveProvider.apply(modelId).extract(source, catalog);
                 } catch (ModelProvider.InvalidResponseException e) {
@@ -58,7 +58,8 @@ final class TrialCommand implements ApplicationRunner {
                 .anyMatch(flag -> "unsupported_format".equals(flag.textValue()))) {
             throw new IllegalStateException("Unusable draft for " + id + ". See flags in " + target, invalidResponse);
         }
-        System.out.println(target + " (" + result.path("cases").size() + " cases)");
+        int count = result.path("cases").size();
+        System.out.println(target + " (" + count + (count == 1 ? " case)" : " cases)"));
     }
 
     private static String option(ApplicationArguments args, String name, String fallback) {
