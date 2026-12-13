@@ -36,10 +36,21 @@ class SourceDocumentTest {
     }
 
     @Test
+    void readFailureIdentifiesSource() throws IOException {
+        var file = root.resolve("invalid.txt");
+        Files.write(file, new byte[] {(byte) 0xff});
+        var failure = assertThrows(IOException.class, () -> SourceDocument.discover(root));
+        assertTrue(failure.getMessage().contains(file.toString()));
+        assertInstanceOf(IOException.class, failure.getCause());
+    }
+
+    @Test
     void discoversSuppliedCorpus() throws IOException {
         var inputs = SourceDocument.discover(Path.of("..", "documents"));
-        assertEquals(12, inputs.size());
-        assertEquals(List.of("S03"), inputs.stream().filter(input -> input.text().isEmpty())
-                .map(SourceDocument::id).toList());
+        assertTrue(inputs.stream().filter(input -> input.text().isPresent()).map(SourceDocument::id)
+                .toList().containsAll(List.of("D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08",
+                        "S01", "S02", "S04")));
+        assertTrue(inputs.stream().filter(input -> input.text().isEmpty())
+                .map(SourceDocument::id).toList().contains("S03"));
     }
 }

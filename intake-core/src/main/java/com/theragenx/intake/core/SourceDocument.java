@@ -1,6 +1,7 @@
 package com.theragenx.intake.core;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ public record SourceDocument(String id, Optional<String> text) {
                     byId.computeIfAbsent(id, ignored -> new ArrayList<>()).add(file);
                 }
             }
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
         }
 
         var documents = new ArrayList<SourceDocument>();
@@ -37,7 +40,11 @@ public record SourceDocument(String id, Optional<String> text) {
             Optional<String> text = Optional.empty();
             for (Path file : files) {
                 if (isText(file)) {
-                    text = Optional.of(Files.readString(file));
+                    try {
+                        text = Optional.of(Files.readString(file));
+                    } catch (IOException e) {
+                        throw new IOException("Failed to read " + file, e);
+                    }
                 }
             }
             documents.add(new SourceDocument(entry.getKey(), text));
