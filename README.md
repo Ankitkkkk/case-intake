@@ -1,0 +1,59 @@
+# Case intake
+
+This branch implements the first three tasks of the [foundation plan](docs/superpowers/plans/2026-12-13-intake-foundation.md). The CLI processes one report at a time. You can try it with a hand-written draft and no API key. The [full design](docs/superpowers/specs/2026-12-13-case-intake-design.md) also covers later work on batch replay, live calibration, duplicate detection, the review API and React screens.
+
+## Run the offline example
+
+Use JDK 21 and set `JAVA_HOME` to that installation. Run the commands from the repository root. The Maven wrapper needs network access on the first build to install Maven and any missing dependencies. With a populated cache, add `-o` to the Maven commands.
+
+```sh
+./mvnw -pl intake-cli -am package
+"$JAVA_HOME/bin/java" -jar intake-cli/target/intake-cli-0.1.0-SNAPSHOT.jar \
+  --documents=intake-cli/src/test/resources/trial \
+  --id=demo \
+  --draft=intake-cli/src/test/resources/trial/draft.json \
+  --out=intake-cli/target/demo
+```
+
+Open `intake-cli/target/demo/demo.json`. The example has one synthetic patient, four extracted fields and twelve unknown fields under the supplied catalog. The initial emoji lets you check that the saved offsets count Unicode code points. The draft contains model-shaped data, so this example tests validation and evidence placement without measuring model accuracy.
+
+The ID is the filename stem. Input discovery walks `documents/` by default, uses UTF-8 text when a matching PDF exists and flags a PDF alone as `unsupported_format`. The CLI accepts `--catalog=PATH` and `--out=DIR`, defaulting to `catalog/field_catalog.json` and `out/`. It validates the completed document against [the supplied schema](schema/extraction.schema.json) before atomically replacing the output.
+
+## Run the tests
+
+```sh
+./mvnw test
+npm ci
+npm test
+npm run typecheck
+python3 -B -m unittest discover -s tools
+```
+
+The frontend tests use Node.js 20 or newer and the TypeScript compiler installed by npm. The Java tests use dummy credentials and temporary files. One test runs an HTTP server on the loopback interface. It skips when the operating system denies permission to open a socket. The Python tests cover the local reviewer message listener.
+
+## Live mode and recordings
+
+Use exactly one of `--draft=FILE` and `--live`. **Live mode sends the selected report and catalog to the configured provider and can incur charges.** It requires `ANTHROPIC_API_KEY` in the environment for text reports. The model defaults to `claude-sonnet-5-5` and can be overridden with `--model=ID`. Only set `ANTHROPIC_BASE_URL` for a trusted endpoint because it receives the API key.
+
+The Spring HTTP client calls the Claude Messages API. It makes up to three attempts per report. Request and token limits apply within a provider instance and reset on a fresh CLI invocation. They do not cap spending across processes. Transport or credential errors leave existing output intact. A refused, truncated or persistently malformed response produces a flagged result and a nonzero exit.
+
+Each attempt is saved under `fixtures/extract/<id>/<sha256-of-text>/`, or under `INTAKE_FIXTURES` if set. The `selected` file names the attempt used to produce the result, including a terminal failure when it yields a flagged document. Records include the UTF-8 request and response bodies or a sanitized transport failure, without authentication headers. They contain the report text. Use a filesystem that supports hard links and atomic moves. No live fixtures ship with this milestone.
+
+The following environment settings apply to live text extractions. The adapter reserves the request size in UTF-8 bytes plus the output allowance as a conservative token estimate before each attempt.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `INTAKE_PROVIDER` | `anthropic` | Select the installed adapter. Other names fail before a request. |
+| `INTAKE_EFFORT` | `medium` | Set [Claude effort](https://platform.claude.com/docs/en/build-with-claude/effort). |
+| `INTAKE_MAX_TOKENS` | 32000 | Limit the output for one attempt. |
+| `INTAKE_READ_TIMEOUT_SECONDS` | 600 | Limit the wait for an answer. |
+| `INTAKE_REQUESTS_PER_MINUTE` | 30 | Throttle requests, including retries. |
+| `INTAKE_TOKENS_PER_MINUTE` | 200000 | Limit estimated tokens per minute. |
+| `INTAKE_TOKENS_PER_DAY` | 2000000 | Stop at the instance budget for the UTC day. |
+
+## Code map
+
+- [intake-core](intake-core/src/main/java/com/theragenx/intake/core) discovers sources, reads the runtime catalog, resolves quotes and assembles cases.
+- [intake-cli](intake-cli/src/main/java/com/theragenx/intake/cli) builds structured requests, records responses and publishes schema-checked output.
+- [intake-api](intake-api/pom.xml) establishes the Spring web module and its dependency on the shared core.
+- [ui](ui/src/evidence.ts) provides the TypeScript evidence utilities for the future React reviewer.
