@@ -28,10 +28,14 @@ public final class CaseAssembler {
         }
         var observations = new LinkedHashSet<String>();
         var resolver = new EvidenceResolver(source.text().get());
+        String caseDescription = "";
         try {
             Catalog.require(draft != null && draft.path("cases").isArray(), "Missing cases array");
-            if (draft.path("cases").isEmpty()) observations.add("no_adverse_event");
-            for (var candidate : draft.get("cases")) {
+            if (draft.path("cases").isEmpty()) observations.add("no_case_reported");
+            var candidates = draft.get("cases");
+            for (int i = 0; i < candidates.size(); i++) {
+                var candidate = candidates.get(i);
+                caseDescription = "Case " + i + " (" + candidate.path("label").asText("unlabeled") + "): ";
                 Catalog.require(candidate.path("fields").isArray() && candidate.path("elements").isObject()
                         && candidate.path("label").isTextual(), "Malformed candidate");
                 var raw = indexFields(candidate.get("fields"));
@@ -50,7 +54,7 @@ public final class CaseAssembler {
             observations.clear();
             observations.add("unsupported_format");
             observations.add("processing_failure");
-            observations.add(e.getMessage());
+            observations.add(caseDescription + e.getMessage());
         }
         if (!cases.isEmpty()) observations.remove("no_adverse_event");
         if (cases.size() > 1) observations.add("multiple_patients");
@@ -135,7 +139,8 @@ public final class CaseAssembler {
             Catalog.require(Set.of("stated","derived").contains(basis), "Invalid extraction basis");
             var evidence = record.path("evidence");
             Catalog.require(evidence.isArray(), "Expected evidence array");
-            Catalog.require(!value.isArray() || evidence.size() >= value.size(), "Missing evidence for list items");
+            Catalog.require(!value.isArray() || value.isEmpty() || evidence.size() == value.size(),
+                    "Expected one evidence entry per list item");
             var spans = new LinkedHashSet<ObjectNode>();
             for (var citation : evidence) {
                 var span = resolve(citation, resolver);

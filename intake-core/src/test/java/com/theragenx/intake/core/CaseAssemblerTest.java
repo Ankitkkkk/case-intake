@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CaseAssemblerTest {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private final SourceDocument source = new SourceDocument("sample", Optional.of("patient reporter drug event rash 500 mg"));
+    private final SourceDocument source = new SourceDocument("sample", Optional.of("patient reporter drug event rash and itching 500 mg"));
     private final ObjectNode draft = JSON.createObjectNode();
     private final ObjectNode candidate = draft.putArray("cases").addObject().put("label","Patient");
     private final ArrayNode fields = candidate.putArray("fields");
@@ -101,12 +101,14 @@ class CaseAssemblerTest {
     }
 
     @Test void requiresAnEvidenceEntryForEveryListItemAndDeduplicatesSharedSpans() {
-        var list = addExtracted("event_terms", List.of("rash", "itching"), "event rash");
+        var list = addExtracted("event_terms", List.of("rash", "itching"), "rash and itching");
         assertEquals("unknown", project().at("/cases/0/fields/event_terms/status").asText());
         ((ArrayNode) list.get("evidence")).add(list.at("/evidence/0").deepCopy());
         var result = project().at("/cases/0/fields/event_terms");
         assertEquals("extracted", result.path("status").asText());
         assertEquals(1, result.path("provenance").size());
+        ((ArrayNode) list.get("evidence")).addObject().put("quote","event").put("context","");
+        assertEquals("unknown", project().at("/cases/0/fields/event_terms/status").asText());
     }
 
     @Test void rejectsPartialPairsAndInvalidOrDuplicateFields() {
@@ -156,6 +158,19 @@ class CaseAssemblerTest {
         assertEquals(1,pdf.path("flags").size());
         assertTrue(pdf.path("cases").isEmpty());
         assertTrue(CaseAssembler.assemble(source,catalog,null,null).path("flags").toString().contains("processing_failure"));
+    }
+
+    @Test void emptyDraftHasNeutralFlagAndFailedPatientIsIdentified() {
+        var cases = (ArrayNode) draft.get("cases");
+        var second = candidate.deepCopy().put("label", "Infant");
+        ((ObjectNode) second.at("/elements/event")).put("quote", "missing");
+        cases.add(second);
+        var failed = project();
+        assertTrue(failed.path("cases").isEmpty());
+        assertTrue(failed.path("flags").toString().contains("Case 1 (Infant)"));
+        cases.removeAll();
+        assertEquals("no_case_reported", project().at("/flags/0").asText());
+        assertFalse(project().path("flags").toString().contains("no_adverse_event"));
     }
 
     @Test void projectsTheSuppliedExample() throws Exception {

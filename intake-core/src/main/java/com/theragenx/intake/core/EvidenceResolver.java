@@ -23,7 +23,7 @@ public final class EvidenceResolver {
             int cp = input.codePointAt(i);
             boolean space = Character.isWhitespace(cp) || Character.isSpaceChar(cp);
             if (!(space && previousSpace)) {
-                int normalized = space ? ' ' : Character.toLowerCase(cp);
+                int normalized = space ? ' ' : normalizeCharacter(cp);
                 buffer.appendCodePoint(normalized);
                 if (boundaries != null)
                     for (int j = 0; j < Character.charCount(normalized); j++) boundaries.add(i);
@@ -35,14 +35,42 @@ public final class EvidenceResolver {
         return buffer.toString();
     }
 
-    private List<Span> matches(String query, boolean exact) {
+    private static int normalizeCharacter(int cp) {
+        return switch (cp) {
+            case '‘', '’' -> 39;
+            case '“', '”' -> '"';
+            case '‐', '‑', '‒', '–', '—', '―' -> '-';
+            default -> Character.toLowerCase(cp);
+        };
+    }
+
+    private static boolean isWord(int cp) {
+        return Character.isLetterOrDigit(cp) || cp == '_' || Character.getType(cp) == Character.NON_SPACING_MARK
+                || Character.getType(cp) == Character.COMBINING_SPACING_MARK;
+    }
+
+    private boolean insideToken(int at) {
+        if (at <= 0 || at >= source.length()) return false;
+        int left = source.codePointBefore(at);
+        int right = source.codePointAt(at);
+        if (isWord(left) && isWord(right)) return true;
+        // A decimal or grouping separator between digits belongs to the number on both sides.
+        if ((left == '.' || left == ',') && Character.isDigit(right))
+            return at > 1 && Character.isDigit(source.codePointBefore(at - 1));
+        if ((right == '.' || right == ',') && Character.isDigit(left))
+            return at + 1 < source.length() && Character.isDigit(source.codePointAt(at + 1));
+        return false;
+    }
+
+    private List<Span> matches(String query, boolean exact, boolean wholeTokens) {
         String needle = exact ? query : normalize(query, null).strip();
         String text = exact ? source : normalized;
         var result = new ArrayList<Span>();
         if (!needle.isEmpty()) {
             for (int i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) {
                 int end = i + needle.length();
-                result.add(exact ? new Span(i, end) : new Span(boundaries.get(i), boundaries.get(end)));
+                Span span = exact ? new Span(i, end) : new Span(boundaries.get(i), boundaries.get(end));
+                if (!wholeTokens || (!insideToken(span.start) && !insideToken(span.end))) result.add(span);
             }
         }
         return result;
@@ -50,12 +78,14 @@ public final class EvidenceResolver {
 
     public Optional<ObjectNode> resolve(String quote, String context) {
         String needle = normalize(quote, null).strip();
-        if (needle.codePointCount(0, needle.length()) < 3) return Optional.empty();
-        var candidates = matches(quote, true);
-        if (candidates.isEmpty()) candidates = matches(quote, false);
+        int significantEnd = needle.length();
+        while (significantEnd > 0 && needle.charAt(significantEnd - 1) == '.') significantEnd--;
+        if (needle.codePointCount(0, significantEnd) < 3) return Optional.empty();
+        var candidates = matches(quote, true, true);
+        if (candidates.isEmpty()) candidates = matches(quote, false, true);
         if (candidates.size() > 1) {
-            var contexts = matches(context, true);
-            if (contexts.isEmpty()) contexts = matches(context, false);
+            var contexts = matches(context, true, false);
+            if (contexts.isEmpty()) contexts = matches(context, false, false);
             final var scope = contexts;
             candidates = candidates.stream().filter(span -> scope.stream()
                     .anyMatch(c -> c.start <= span.start && c.end >= span.end)).toList();

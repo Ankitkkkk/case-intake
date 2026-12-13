@@ -64,6 +64,27 @@ class GroundingTest {
         assertEquals(2, resolver.resolve("rash", "rash first").orElseThrow().path("start").asInt());
     }
 
+    @Test void matchesWholeWordsAndNumbersOnly() {
+        for (String source : java.util.List.of("digoxin 0.25 mg daily", "digoxin 0,25 mg daily")) {
+            var resolver = new EvidenceResolver(source);
+            assertTrue(resolver.resolve("25 mg", "").isEmpty());
+            assertTrue(resolver.resolve("digoxin 0", "").isEmpty());
+        }
+        assertTrue(new EvidenceResolver("female").resolve("male", "").isEmpty());
+        assertTrue(new EvidenceResolver("rashes").resolve("rash", "").isEmpty());
+        var resolver = new EvidenceResolver("bisoprolol 2.5 mg and apixaban 5 mg");
+        assertEquals(31, resolver.resolve("5 mg", "").orElseThrow().get("start").asInt());
+    }
+
+    @Test void handlesTrailingPeriodsAndTypographicPunctuation() {
+        assertTrue(new EvidenceResolver("54.").resolve("54.", "").isEmpty());
+        var resolver = new EvidenceResolver("🧪 “Patient’s” dose—5 mg");
+        var span = resolver.resolve("\"Patient's\" dose-5 mg", "").orElseThrow();
+        assertEquals("“Patient’s” dose—5 mg", span.get("quote").asText());
+        assertEquals(2, span.get("start").asInt());
+        assertEquals(23, span.get("end").asInt());
+    }
+
     @Test void projectsCatalogWithRecoveredElement() throws Exception {
         var catalog = Catalog.parse(JSON.readTree("""
             {"catalog_version":"2","fields":[{"id":"new_field","type":"string"},{"id":"symptom","type":"string"}]}
