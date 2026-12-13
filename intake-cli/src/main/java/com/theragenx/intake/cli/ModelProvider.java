@@ -8,5 +8,9 @@ import java.io.IOException;
 
 @FunctionalInterface
 public interface ModelProvider {
+    final class InvalidResponseException extends IOException {
+        public InvalidResponseException(String message) { super(message); }
+    }
+
     JsonNode extract(SourceDocument source, Catalog catalog) throws IOException;
 }

@@ -94,7 +94,7 @@ class ClaudeProviderTest {
         var field = candidate.putArray("fields").addObject().put("field_id","field_0").put("status","extracted")
                 .put("basis","stated").put("confidence","high").put("note","");
         field.putArray("values").add("Jo");
-        field.putArray("evidence").addObject().put("quote","Jo").put("context","");
+        field.putArray("evidence").addObject().put("quote","Patient Jo").put("context","");
         String answer = response("end_turn",draft.toString());
         var seen = new AtomicReference<String>();
         server.expect(r -> {}).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After","2").body("oops " + KEY));
