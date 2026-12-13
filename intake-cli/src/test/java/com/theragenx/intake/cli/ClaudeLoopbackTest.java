@@ -37,7 +37,7 @@ class ClaudeLoopbackTest {
             var provider = ClaudeProvider.create(base,"model",ClaudeProviderTest.KEY,fixtures);
             provider.extract(ClaudeProviderTest.SOURCE,ClaudeProviderTest.catalog());
             try (var paths = Files.walk(fixtures)) {
-                var record = ClaudeProviderTest.JSON.readTree(Files.readString(paths.filter(Files::isRegularFile).findFirst().orElseThrow()));
+                var record = ClaudeProviderTest.JSON.readTree(Files.readString(paths.filter(p -> p.getFileName().toString().endsWith(".json")).findFirst().orElseThrow()));
                 assertEquals(seen.get(),record.get("request").textValue());
                 assertEquals(response,record.get("response").textValue());
             }

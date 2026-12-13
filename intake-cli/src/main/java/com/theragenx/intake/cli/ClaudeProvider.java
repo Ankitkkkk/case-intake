@@ -41,6 +41,8 @@ public final class ClaudeProvider implements ModelProvider {
 
     public static ClaudeProvider create(String baseUrl, String model, String apiKey, Path fixtures,
                                        Limits limits, Duration connectTimeout, Duration readTimeout) {
+        if (connectTimeout.isNegative() || connectTimeout.isZero() || readTimeout.isNegative() || readTimeout.isZero())
+            throw new IllegalArgumentException("Connect and read timeouts must be positive");
         var http = HttpClient.newBuilder().connectTimeout(connectTimeout).followRedirects(HttpClient.Redirect.NEVER).build();
         var factory = new JdkClientHttpRequestFactory(http);
         factory.setReadTimeout(readTimeout);
@@ -61,6 +63,7 @@ public final class ClaudeProvider implements ModelProvider {
 
     @Override public synchronized JsonNode extract(SourceDocument source, Catalog catalog) throws IOException {
         if (source.text().isEmpty()) throw new IOException("Missing source text");
+        recordings.validateId(source.id());
         String request = ExtractionRequest.body(model,limits.outputTokens(),source,catalog).toString();
         byte[] bytes = request.getBytes(StandardCharsets.UTF_8);
         for (int i = 0; i < 3; i++) {
@@ -79,17 +82,21 @@ public final class ClaudeProvider implements ModelProvider {
                 pause(1000L << i);
                 continue;
             }
-            recordings.append(source,model,request,response.status,response.body);
-            if (response.status == 429 && dailyExhausted(response.body))
+            Path attempt = recordings.append(source,model,request,response.status,response.body);
+            if (response.status == 429 && dailyExhausted(response.body)) {
+                dayTokens = limits.tokensPerDay();
                 throw new IOException("Claude daily quota exhausted");
+            }
             if (response.status != 200) {
                 boolean transientStatus = response.status == 429 || response.status == 408 || response.status >= 500;
                 if (!transientStatus || i == 2) throw new IOException("Claude returned HTTP " + response.status);
                 pause(retryDelay(response.retryAfter, i));
                 continue;
             }
+            JsonNode draft;
             try {
                 var envelope = ExtractionRequest.JSON.readTree(response.body);
+                if (envelope == null) throw new IOException();
                 var reason = envelope.path("stop_reason");
                 if (reason.isTextual() && !reason.asText().equals("end_turn"))
                     throw new InvalidResponseException("Claude did not complete extraction");
@@ -99,15 +106,18 @@ public final class ClaudeProvider implements ModelProvider {
                 for (var block : content)
                     if (block.path("type").asText().equals("text") && block.path("text").isTextual())
                         text.append(block.get("text").textValue());
-                var draft = ExtractionRequest.JSON.readTree(text.toString());
+                draft = ExtractionRequest.JSON.readTree(text.toString());
                 if (draft == null || !draft.path("cases").isArray()) throw new IOException();
-                return draft;
+
             } catch (InvalidResponseException e) {
                 throw e;
             } catch (IOException e) {
                 if (i == 2) throw new InvalidResponseException("Malformed Claude response after retries");
                 pause(1000L << i);
+                continue;
             }
+            RecordingStore.select(attempt);
+            return draft;
         }
         throw new AssertionError("Retry bound exceeded");
     }

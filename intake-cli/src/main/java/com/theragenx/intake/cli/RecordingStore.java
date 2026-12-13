@@ -17,10 +17,13 @@ final class RecordingStore {
         this.credential = credential;
     }
 
-    void append(SourceDocument src, String model, String request, Integer status, String response) throws IOException {
-        String id = src.id();
+    void validateId(String id) throws IOException {
         if (!id.matches("[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,127}") || id.contains(credential))
             throw new IOException("Invalid recording source ID");
+    }
+
+    Path append(SourceDocument src, String model, String request, Integer status, String response) throws IOException {
+        String id = src.id();
         String digest;
         try {
             digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -32,10 +35,10 @@ final class RecordingStore {
                 .put("model",clean(model)).put("request",clean(request));
         if (status == null) record.put("transport_failure","Transport failure");
         else record.put("status",status).put("response",clean(response));
-        publish(dir,record);
+        return publish(dir,record);
     }
 
-    private static void publish(Path dir, ObjectNode record) throws IOException {
+    private static Path publish(Path dir, ObjectNode record) throws IOException {
         Path tmp = Files.createTempFile(dir,".pending-", ".tmp");
         try {
             for (int attempt = 1; ; attempt++) {
@@ -44,9 +47,19 @@ final class RecordingStore {
                 Files.writeString(tmp,record.put("attempt",attempt).toString());
                 try {
                     Files.createLink(target,tmp);
-                    return;
+                    return target;
                 } catch (FileAlreadyExistsException ignored) { /* Another writer recorded this attempt. */ }
             }
+        } finally { Files.deleteIfExists(tmp); }
+    }
+
+    static void select(Path attempt) throws IOException {
+        Path dir = attempt.getParent();
+        Path tmp = Files.createTempFile(dir, ".selected-", ".tmp");
+        try {
+            Files.writeString(tmp, attempt.getFileName().toString());
+            Files.move(tmp, dir.resolve("selected"), StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
         } finally { Files.deleteIfExists(tmp); }
     }
 

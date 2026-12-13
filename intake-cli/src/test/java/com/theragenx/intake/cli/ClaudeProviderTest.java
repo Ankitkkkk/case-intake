@@ -78,7 +78,7 @@ class ClaudeProviderTest {
     static final String EMPTY = "{\"cases\":[]}";
     List<JsonNode> records() throws IOException {
         try (var paths = Files.walk(fixtures)) {
-            return paths.filter(Files::isRegularFile).sorted().map(p -> {
+            return paths.filter(p -> p.getFileName().toString().endsWith(".json")).sorted().map(p -> {
                 try { return JSON.readTree(Files.readString(p)); }
                 catch (IOException e) { throw new UncheckedIOException(e); }
             }).toList();
@@ -147,6 +147,63 @@ class ClaudeProviderTest {
         assertEquals(3,records().size());
         assertFalse(records().toString().contains(KEY));
         assertTrue(delays.stream().anyMatch(ms -> ms >= 59000));
+        server.verify();
+    }
+
+    @Test void malformedDataNeverSelectsAnAttempt() throws Exception {
+        for (String body : List.of("bad json", response("end_turn","{} trailing"), "{}"))
+            server.expect(r -> {}).andRespond(withSuccess(body,MediaType.APPLICATION_JSON));
+        assertThrows(ModelProvider.InvalidResponseException.class,
+                () -> provider(10,100000,100000).extract(SOURCE,catalog()));
+        assertEquals(3, records().size());
+        try (var paths = Files.walk(fixtures)) {
+            assertFalse(paths.anyMatch(p -> p.getFileName().toString().equals("selected")));
+        }
+        server.verify();
+    }
+
+    @Test void selectionsSurviveSubsequentFailedRuns() throws Exception {
+        server.expect(r -> {}).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
+        server.expect(r -> {}).andRespond(withSuccess(response("refusal",""),MediaType.APPLICATION_JSON));
+        var provider = provider(10,100000,100000);
+        provider.extract(SOURCE,catalog());
+        assertThrows(ModelProvider.InvalidResponseException.class,()->provider.extract(SOURCE,catalog()));
+        try (var paths = Files.walk(fixtures)) {
+            var marker = paths.filter(p -> p.getFileName().toString().equals("selected")).findFirst().orElseThrow();
+            assertEquals("attempt-00000001.json",Files.readString(marker));
+            assertTrue(Files.exists(marker.resolveSibling("attempt-00000002.json")));
+        }
+    }
+
+    @Test void dailyExhaustionBlocksFurtherCallsAndUnsafeIdsNeverSend() throws Exception {
+        var provider = provider(10,100000,100000);
+        assertThrows(IOException.class, () -> provider.extract(new SourceDocument("../escape",SOURCE.text()),catalog()));
+        server.expect(r -> {}).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).body("Daily token limit reached"));
+        assertThrows(IOException.class,()->provider.extract(SOURCE,catalog()));
+        assertThrows(IOException.class,()->provider.extract(SOURCE,catalog()));
+        assertEquals(1,records().size());
+        server.verify();
+    }
+
+    @Test void requiresFiniteConnectAndReadTimeouts() {
+        var positive = java.time.Duration.ofSeconds(2);
+        var zero = java.time.Duration.ZERO;
+        var limits = new ClaudeProvider.Limits(10,10000,10000,300);
+        assertThrows(IllegalArgumentException.class, () -> ClaudeProvider.create("http://localhost","test",KEY,
+                fixtures,limits,zero,positive));
+        assertThrows(IllegalArgumentException.class, () -> ClaudeProvider.create("http://localhost","test",KEY,
+                fixtures,limits,positive,zero));
+    }
+
+    @Test void tokenWindowWaitsBeforeSecondRequest() throws Exception {
+        var request = ExtractionRequest.body("stub-model",300,SOURCE,catalog()).toString();
+        long tokens = request.getBytes(StandardCharsets.UTF_8).length + 300;
+        var provider = provider(10,tokens,2*tokens);
+        for (int i=0; i<2; i++)
+            server.expect(r -> {}).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
+        provider.extract(SOURCE,catalog());
+        provider.extract(SOURCE,catalog());
+        assertEquals(List.of(60000L),delays);
         server.verify();
     }
 }
