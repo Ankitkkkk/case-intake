@@ -1,0 +1,67 @@
+package com.theragenx.intake.cli;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.DefaultApplicationArguments;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class TrialCommandTest {
+    @TempDir Path root;
+    private final ObjectMapper json = new ObjectMapper();
+
+    private DefaultApplicationArguments options(String id, String... extra) throws IOException {
+        Path catalog = Files.writeString(root.resolve("catalog.json"), """
+                {"catalog_version":"trial","fields":[{"id":"detail","type":"string"}]}
+                """);
+        var args = new java.util.ArrayList<>(java.util.List.of(
+                "--catalog=" + catalog, "--documents=" + root, "--out=" + root.resolve("output"),
+                "--id=" + id));
+        args.addAll(java.util.List.of(extra));
+        return new DefaultApplicationArguments(args.toArray(String[]::new));
+    }
+
+    @Test void offlineTrialDoesNotConstructALiveProvider() throws Exception {
+        Files.writeString(root.resolve("sample.txt"), "Unused product. No adverse event.");
+        Path draft = Files.writeString(root.resolve("draft.json"), "{\"cases\":[]}");
+        var command = new TrialCommand(opt -> { throw new AssertionError("Live provider requested"); });
+        command.run(options("sample", "--draft=" + draft));
+        var actual = json.readTree(root.resolve("output/sample.json").toFile());
+        assertEquals("trial", actual.path("catalog_version").asText());
+        assertEquals("no_case_reported", actual.at("/flags/0").asText());
+        assertTrue(actual.path("cases").isEmpty());
+    }
+
+    @Test void refusesAccidentalLiveCallsOrMixedModes() throws Exception {
+        Files.writeString(root.resolve("example.txt"), "A report");
+        var command = new TrialCommand(opt -> { throw new AssertionError("Live provider requested"); });
+        assertThrows(IllegalArgumentException.class, () -> command.run(options("example")));
+        assertThrows(IllegalArgumentException.class, () -> command.run(options("example", "--live", "--draft=test")));
+        assertThrows(IllegalArgumentException.class, () -> command.run(options("example", "--live=false")));
+        assertThrows(IllegalArgumentException.class, () -> command.run(options("../example", "--live")));
+    }
+
+    @Test void unsupportedPdfNeedsNeitherADraftNorCredentials() throws Exception {
+        Files.createFile(root.resolve("scan.pdf"));
+        new TrialCommand(opt -> { throw new AssertionError("Live provider requested"); })
+                .run(options("scan", "--live"));
+        var result = json.readTree(root.resolve("output/scan.json").toFile());
+        assertEquals("unsupported_format", result.at("/flags/0").asText());
+        assertEquals(0, result.path("cases").size());
+    }
+
+    @Test void processingFailureIsVisibleAndStillProducesAFlaggedFile() throws Exception {
+        Files.writeString(root.resolve("bad.txt"), "No usable model response.");
+        Path draft = Files.writeString(root.resolve("bad.json"), "{}");
+        var command = new TrialCommand(opt -> { throw new AssertionError("Live provider requested"); });
+        var error = assertThrows(IllegalStateException.class, () -> command.run(options("bad", "--draft=" + draft)));
+        assertTrue(error.getMessage().contains("bad"));
+        var result = json.readTree(root.resolve("output/bad.json").toFile());
+        assertEquals("unsupported_format", result.at("/flags/0").asText());
+    }
+}
