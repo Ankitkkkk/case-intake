@@ -19,3 +19,6 @@ coverage/
 *.iml
 .DS_Store
 __pycache__/
+
+# Local lock used to coordinate fixture selection and output writes
+/fixtures/**/.publication.lock
