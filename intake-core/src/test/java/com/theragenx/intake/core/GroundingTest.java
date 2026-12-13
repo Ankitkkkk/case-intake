@@ -76,6 +76,16 @@ class GroundingTest {
         assertEquals(31, resolver.resolve("5 mg", "").orElseThrow().get("start").asInt());
     }
 
+    @Test void leadingFractionSeparatorsBelongToTheNumber() {
+        for (String fraction : java.util.List.of(".25 mg", ",25 mg")) {
+            for (String prefix : java.util.List.of("", "digoxin ")) {
+                var resolver = new EvidenceResolver(prefix + fraction);
+                assertTrue(resolver.resolve("25 mg", "").isEmpty());
+                assertEquals(fraction, resolver.resolve(fraction, "").orElseThrow().get("quote").asText());
+            }
+        }
+    }
+
     @Test void handlesTrailingPeriodsAndTypographicPunctuation() {
         assertTrue(new EvidenceResolver("54.").resolve("54.", "").isEmpty());
         var resolver = new EvidenceResolver("🧪 “Patient’s” dose—5 mg");

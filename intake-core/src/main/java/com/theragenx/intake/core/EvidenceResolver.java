@@ -55,8 +55,11 @@ public final class EvidenceResolver {
         int right = source.codePointAt(at);
         if (isWord(left) && isWord(right)) return true;
         // A decimal or grouping separator between digits belongs to the number on both sides.
-        if ((left == '.' || left == ',') && Character.isDigit(right))
-            return at > 1 && Character.isDigit(source.codePointBefore(at - 1));
+        if ((left == '.' || left == ',') && Character.isDigit(right)) {
+            if (at == 1) return true;
+            int beforeSeparator = source.codePointBefore(at - 1);
+            return Character.isDigit(beforeSeparator) || !isWord(beforeSeparator);
+        }
         if ((right == '.' || right == ',') && Character.isDigit(left))
             return at + 1 < source.length() && Character.isDigit(source.codePointAt(at + 1));
         return false;
