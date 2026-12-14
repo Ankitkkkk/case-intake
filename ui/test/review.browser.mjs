@@ -23,7 +23,14 @@ function exerciseReview() {
       return Response.json({ error: 'Refresh required' }, { status: 409 })
     }
     if (path === '/api/catalog') return Response.json(catalog)
-    if (path === '/api/documents') return Response.json(reports)
+    if (path === '/api/documents') return Response.json([
+      ...reports.map(doc => ({ ...doc, flags: [], caseCount: 1, duplicateIds: [], totalFields: 2, reviewedFields: 0 })),
+      { id: 'broken', title: 'Broken', flags: [], caseCount: 1, duplicateIds: [], totalFields: 1,
+        reviewedFields: 0, reviewError: 'Cannot read saved decisions in broken.json' }
+    ])
+    if (path === '/api/documents/broken') {
+      return Response.json({ error: 'Cannot read saved decisions in broken.json' }, { status: 500 })
+    }
     return Response.json(reports.find(doc => path === '/api/documents/' + doc.id))
   }
 
@@ -56,6 +63,12 @@ function exerciseReview() {
       location.hash = 'compare/left/right'
       await until(() => all('.compare-sources pre').length === 2, 'Comparison')
       await refocus('button.compare-row', 2)
+      location.hash = ''
+      await until(() => all('.row').length === 3 && all('.row')[2].textContent.includes('broken.json'), 'Queue warning')
+      all('.row')[2].click()
+      await until(() => document.querySelector('[role=alert]')?.textContent.includes('broken.json'), 'Review file error')
+      location.hash = 'report/right'
+      await until(() => all('.field-button').length === 2, 'Unaffected report')
       document.title = 'PASS'
     } catch (error) { document.title = 'FAIL ' + error.message }
   })

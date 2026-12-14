@@ -1,7 +1,9 @@
 package com.theragenx.intake.api;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.theragenx.intake.core.Catalog;
 import com.theragenx.intake.core.SourceDocument;
@@ -24,10 +26,13 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 /** Per-document review state for a single local server. Never writes to the extraction folder. */
 final class ReviewStore {
     private final ObjectMapper json;
+    private final ObjectReader reader;
     private final Path directory;
 
     ReviewStore(ObjectMapper json, Path directory) {
         this.json = json;
+        this.reader = json.readerFor(JsonNode.class).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+                DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
         this.directory = directory;
     }
 
@@ -68,11 +73,10 @@ final class ReviewStore {
         var current = json.createObjectNode();
         if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) return current;
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Expected a review file");
-        var stored = json.readTree(file.toFile());
+        JsonNode stored = reader.readValue(file.toFile());
         if (stored == null || !stored.isObject() || stored.properties().stream().anyMatch(entry ->
                 !entry.getKey().matches("[0-9]+") || !entry.getValue().isObject()
-                        || entry.getValue().valueStream().anyMatch(decision ->
-                                !decision.path("binding").isTextual() || !decision.path("action").isTextual()))) {
+                        || !entry.getValue().valueStream().allMatch(ReviewStore::validDecision))) {
             throw new IOException("Invalid review file");
         }
         String digest = hash(source.text().orElse(""));
@@ -93,6 +97,15 @@ final class ReviewStore {
             }
         }
         return current;
+    }
+
+    private static boolean validDecision(JsonNode decision) {
+        if (!decision.path("binding").asText().matches("[0-9a-f]{64}")) return false;
+        return switch (decision.path("action").asText()) {
+            case "accept", "reject" -> decision.size() == 2;
+            case "edit" -> decision.size() == 3 && decision.hasNonNull("value");
+            default -> false;
+        };
     }
 
     synchronized Update save(SourceDocument source, JsonNode data, Catalog catalog, int index,

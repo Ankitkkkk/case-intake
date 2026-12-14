@@ -12,7 +12,16 @@ export interface Catalog {
   sections?: { id: string, label: string }[]
   fields: Field[]
 }
-export interface Summary { id: string, title: string, caseCount: number, flags: string[], reviewedFields: number, totalFields: number, duplicateIds: string[] }
+export interface Summary {
+  id: string
+  title: string
+  caseCount: number
+  flags: string[]
+  reviewedFields: number
+  totalFields: number
+  duplicateIds: string[]
+  reviewError?: string | null
+}
 export type Value = string | number | string[]
 export interface FieldResult {
   status: string

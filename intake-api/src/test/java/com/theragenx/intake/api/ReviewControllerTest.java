@@ -107,6 +107,27 @@ class ReviewControllerTest {
         return mvc.perform(patch(path).contentType("application/json").content(body));
     }
 
+    @Test void aBrokenDecisionFileOnlyBlocksItsOwnReportAndCannotBeOverwritten() throws Exception {
+        publish();
+        Path file = Files.createDirectory(root.resolve("reviews")).resolve("A.json");
+        for (String bad : java.util.List.of("{", "[]", "{} trailing", "{\"0\":{},\"0\":{}}",
+                "{\"0\":{\"custom\":{\"binding\":\"bogus\",\"action\":\"bogus\"}}}")) {
+            Files.writeString(file, bad);
+            mvc.perform(get("/api/documents")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(3))
+                    .andExpect(jsonPath("$[0].reviewError").value(org.hamcrest.Matchers.containsString("A.json")))
+                    .andExpect(jsonPath("$[1].reviewError").doesNotExist());
+            mvc.perform(get("/api/documents/C")).andExpect(status().isOk());
+            mvc.perform(get("/api/documents/A")).andExpect(status().isInternalServerError())
+                    .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("A.json")));
+            decide(FIELD, "{\"action\":\"accept\"}").andExpect(status().isInternalServerError());
+            assertEquals(bad, Files.readString(file));
+        }
+        Files.writeString(file, "{}");
+        mvc.perform(get("/api/documents/A")).andExpect(status().isOk());
+        decide(FIELD, "{\"action\":\"accept\"}").andExpect(status().isOk());
+    }
+
     @Test void reviewStorageCannotReplaceAnExtractionWhenTheDirectoriesOverlap() throws Exception {
         publish();
         mvc = MockMvcBuilders.standaloneSetup(new ReviewController(new ObjectMapper(), catalog, documents, output,

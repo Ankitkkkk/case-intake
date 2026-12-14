@@ -45,7 +45,7 @@ class ReviewController {
     }
 
     record Summary(String id, String title, int caseCount, List<String> flags, int reviewedFields,
-                   int totalFields, List<String> duplicateIds) {}
+                   int totalFields, List<String> duplicateIds, String reviewError) {}
     record Detail(String id, String title, String text, boolean hasText, JsonNode extraction,
                   JsonNode decisions, List<JsonNode> duplicates, String reviewRevision) {}
 
@@ -68,24 +68,40 @@ class ReviewController {
             var source = input.read();
             var data = extraction(source);
             var cases = data.get("cases");
-            int reviewed = ReviewStore.reviewed(reviews.load(source, data, catalog));
+            int reviewed = 0;
+            String reviewError = null;
+            try {
+                reviewed = ReviewStore.reviewed(reviews.load(source, data, catalog));
+            } catch (IOException failure) {
+                reviewError = reviewFileError(source.id());
+            }
             var flags = data.path("flags").valueStream().map(JsonNode::asText).toList();
             var related = matching(groups, source.id()).stream()
                     .flatMap(group -> group.path("document_ids").valueStream())
                     .map(JsonNode::asText).filter(id -> !id.equals(source.id())).distinct().toList();
-            results.add(new Summary(source.id(), title(source), cases.size(), flags, reviewed, ReviewStore.total(data), related));
+            results.add(new Summary(source.id(), title(source), cases.size(), flags, reviewed,
+                    ReviewStore.total(data), related, reviewError));
         }
         return results;
     }
 
+    private static String reviewFileError(String id) {
+        return "Cannot read saved decisions in " + id + ".json. Check the review file and try again.";
+    }
+
     @GetMapping("/documents/{id}")
-    Detail document(@PathVariable String id) throws IOException {
+    ResponseEntity<?> document(@PathVariable String id) throws IOException {
         var source = source(id);
         var data = extraction(source);
         var catalog = activeCatalog();
-        return new Detail(source.id(), title(source), source.text().orElse(null), source.text().isPresent(),
-                data, reviews.load(source, data, catalog), matching(duplicateGroups(), id),
-                reviews.revision(source, data, catalog));
+        JsonNode decisions;
+        try {
+            decisions = reviews.load(source, data, catalog);
+        } catch (IOException failure) {
+            return ResponseEntity.internalServerError().body(Map.of("error", reviewFileError(id)));
+        }
+        return ResponseEntity.ok(new Detail(source.id(), title(source), source.text().orElse(null), source.text().isPresent(),
+                data, decisions, matching(duplicateGroups(), id), reviews.revision(source, data, catalog)));
     }
 
     @PatchMapping("/documents/{id}/cases/{index}/fields/{field}")

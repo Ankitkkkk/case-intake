@@ -5,9 +5,15 @@ import type { Catalog, Detail, Summary } from './model.js'
 import { Comparison } from './comparison.js'
 import './styles.css'
 
+class ReviewError extends Error {}
+
 async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch('/api/' + path, { signal, cache: 'no-store' })
-  if (!response.ok) throw new Error('Request failed')
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    if (typeof body?.error === 'string' && body.error) throw new ReviewError(body.error)
+    throw new Error('Request failed')
+  }
   return response.json()
 }
 
@@ -40,12 +46,12 @@ function App() {
     return () => window.removeEventListener('hashchange', changed)
   }, [])
   const [detail, setDetail] = useState<Detail>()
-  const [error, setError] = useState(false)
+  const [error, setError] = useState('')
   const [revision, refresh] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    setError(false)
+    setError('')
     setDetail(undefined)
     async function load() {
       const [catalog, documents, report, comparison] = await Promise.all([
@@ -59,7 +65,10 @@ function App() {
         setPeer(comparison)
       }
     }
-    load().catch(() => { if (!signal.aborted) setError(true) })
+    load().catch(failure => {
+      if (!signal.aborted) setError(failure instanceof ReviewError ? failure.message :
+        'Couldn’t load the review data. Check that the server is running.')
+    })
     return () => controller.abort()
   }, [id, other, revision])
 
@@ -90,7 +99,7 @@ function App() {
           .filter(peerId => peerId !== id).map(peerId =>
             <button key={peerId} className="primary" onClick={() => compare(id, peerId)}>Compare {peerId}</button>)}
       </nav>}
-      {error ? <section role="alert"><p>Couldn’t load the review data. Check that the server is running.</p>
+      {error ? <section role="alert"><p>{error}</p>
         <button onClick={reload}>Try again</button></section>
       : !data || (id && detail?.id !== id) || (other && peer?.id !== other) ? <p role="status">Loading…</p>
       : other && detail && peer ? <Comparison key={JSON.stringify([id, other])} left={detail} right={peer} catalog={data.catalog}/>
@@ -109,7 +118,8 @@ function App() {
                 <b>{d.id}</b><span>{d.title}
                   {d.duplicateIds.length > 0 && <small className="match-link">Possible duplicate of {d.duplicateIds.join(', ')}</small>}{d.flags.map(f => <small key={f}>{f.replaceAll('_', ' ')}</small>)}</span>
                 <span>{d.caseCount} {d.caseCount === 1 ? 'case' : 'cases'}
-                  {d.totalFields > 0 && <small>{d.reviewedFields} of {d.totalFields} reviewed</small>}</span>
+                  {d.reviewError ? <small className="warning">{d.reviewError}</small> :
+                    d.totalFields > 0 && <small>{d.reviewedFields} of {d.totalFields} reviewed</small>}</span>
                 <span aria-hidden="true">›</span>
               </button>)}
           </section>
