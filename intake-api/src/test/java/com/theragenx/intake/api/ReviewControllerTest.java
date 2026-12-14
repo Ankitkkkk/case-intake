@@ -107,6 +107,35 @@ class ReviewControllerTest {
         return mvc.perform(patch(path).contentType("application/json").content(body));
     }
 
+    @Test void reviewStorageCannotReplaceAnExtractionWhenTheDirectoriesOverlap() throws Exception {
+        publish();
+        mvc = MockMvcBuilders.standaloneSetup(new ReviewController(new ObjectMapper(), catalog, documents, output,
+                output)).build();
+        decide(FIELD, "{\"action\":\"accept\"}").andExpect(status().isInternalServerError());
+        assertEquals(RESULT, Files.readString(output.resolve("A.json")));
+    }
+
+    @Test void anOpenReviewCannotApproveAReplacementReportOrChangedCatalog() throws Exception {
+        publish();
+        var response = mvc.perform(get("/api/documents/A")).andReturn().getResponse().getContentAsByteArray();
+        var revision = new ObjectMapper().readTree(response).path("reviewRevision").asText();
+        var request = patch(FIELD).contentType("application/json")
+                .header("X-Review-Revision", revision).content("{\"action\":\"accept\"}");
+        mvc.perform(request).andExpect(status().isOk());
+        mvc.perform(request).andExpect(status().isOk());
+        Path review = root.resolve("reviews/A.json");
+        String previous = Files.readString(review);
+        Files.writeString(output.resolve("A.json"), RESULT.replace("unknown", "conflict"));
+        mvc.perform(request).andExpect(status().isConflict()).andExpect(jsonPath("$.error").isNotEmpty());
+        Files.writeString(output.resolve("A.json"), RESULT);
+        Files.writeString(documents.resolve("A.txt"), "A different report");
+        mvc.perform(request).andExpect(status().isConflict());
+        Files.writeString(documents.resolve("A.txt"), TEXT);
+        Files.writeString(catalog, Files.readString(catalog).replace("Keep the original", "New guidance"));
+        mvc.perform(request).andExpect(status().isConflict());
+        assertEquals(previous, Files.readString(review));
+    }
+
     @Test void replacesDecisionsWithoutDoubleCountingOrChangingTheExtraction() throws Exception {
         publish();
         for (String action : java.util.List.of("accept", "reject", "reject")) {

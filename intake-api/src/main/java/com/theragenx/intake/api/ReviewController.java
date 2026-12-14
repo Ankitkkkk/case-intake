@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,7 +47,7 @@ class ReviewController {
     record Summary(String id, String title, int caseCount, List<String> flags, int reviewedFields,
                    int totalFields, List<String> duplicateIds) {}
     record Detail(String id, String title, String text, boolean hasText, JsonNode extraction,
-                  JsonNode decisions, List<JsonNode> duplicates) {}
+                  JsonNode decisions, List<JsonNode> duplicates, String reviewRevision) {}
 
     @GetMapping("/catalog")
     JsonNode catalog() throws IOException {
@@ -81,16 +82,23 @@ class ReviewController {
     Detail document(@PathVariable String id) throws IOException {
         var source = source(id);
         var data = extraction(source);
+        var catalog = activeCatalog();
         return new Detail(source.id(), title(source), source.text().orElse(null), source.text().isPresent(),
-                data, reviews.load(source, data, activeCatalog()), matching(duplicateGroups(), id));
+                data, reviews.load(source, data, catalog), matching(duplicateGroups(), id),
+                reviews.revision(source, data, catalog));
     }
 
     @PatchMapping("/documents/{id}/cases/{index}/fields/{field}")
     ResponseEntity<?> decide(@PathVariable String id, @PathVariable int index, @PathVariable String field,
+                             @RequestHeader(name = "X-Review-Revision", required = false) String revision,
                              @RequestBody JsonNode request) throws IOException {
         var source = source(id);
         var data = extraction(source);
         var catalog = activeCatalog();
+        if (revision != null && !revision.equals(reviews.revision(source, data, catalog))) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",
+                    "The report or catalog changed. Reload and check the field before saving."));
+        }
         try {
             return ResponseEntity.ok(reviews.save(source, data, catalog, index, field, request));
         } catch (IllegalArgumentException invalid) {

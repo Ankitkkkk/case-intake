@@ -176,7 +176,7 @@ function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps
                   {open && <div className="field-info">
                     {evidence.invalid.has(field.id) && <p role="alert" className="warning">Evidence does not match the source.</p>}
                     {result?.note && <p>{result.note}</p>}
-                    {result && <DecisionEditor docId={document.id} index={patient.case_index}
+                    {result && <DecisionEditor docId={document.id} revision={document.reviewRevision} index={patient.case_index}
                       field={field} result={result} decision={decision} onSave={d => record(field.id, d)}/>}
                     {field.guidance && <details><summary>Field guidance</summary><p>{field.guidance}</p></details>}
                   </div>}

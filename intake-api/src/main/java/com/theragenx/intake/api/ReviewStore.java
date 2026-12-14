@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -49,6 +50,13 @@ final class ReviewStore {
         }
     }
 
+    // A page can remain open through a replay. Only the material being reviewed belongs in the
+    // revision, so deciding one field does not invalidate the next decision from the same page.
+    String revision(SourceDocument source, JsonNode data, Catalog catalog) {
+        var snapshot = json.createArrayNode().add(source.text().orElse(null)).add(data).add(catalog.json());
+        return hash(snapshot.toString());
+    }
+
     private String binding(String digest, JsonNode patient, String id) {
         var identity = json.createArrayNode().add(digest).add(patient.path("case_index"))
                 .add(patient.path("label")).add(id).add(patient.path("fields").get(id));
@@ -58,9 +66,15 @@ final class ReviewStore {
     ObjectNode load(SourceDocument source, JsonNode data, Catalog catalog) throws IOException {
         Path file = directory.resolve(source.id() + ".json");
         var current = json.createObjectNode();
-        if (Files.notExists(file)) return current;
+        if (Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) return current;
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Expected a review file");
         var stored = json.readTree(file.toFile());
-        if (stored == null || !stored.isObject()) throw new IOException("Invalid review file");
+        if (stored == null || !stored.isObject() || stored.properties().stream().anyMatch(entry ->
+                !entry.getKey().matches("[0-9]+") || !entry.getValue().isObject()
+                        || entry.getValue().valueStream().anyMatch(decision ->
+                                !decision.path("binding").isTextual() || !decision.path("action").isTextual()))) {
+            throw new IOException("Invalid review file");
+        }
         String digest = hash(source.text().orElse(""));
         for (var patient : data.path("cases")) {
             String index = patient.get("case_index").asText();

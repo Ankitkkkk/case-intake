@@ -97,10 +97,12 @@ Replay chooses the response format from each recording independently of the curr
 | --- | --- |
 | `GET /api/catalog` | Active sections, fields, guidance, options and rules |
 | `GET /api/documents` | Published IDs, titles, case counts, flags, progress and possible duplicates |
-| `GET /api/documents/{id}` | Source text, text availability, extraction, decisions and matching groups |
+| `GET /api/documents/{id}` | Source text, text availability, extraction, decisions, matching groups and `reviewRevision` |
 | `PATCH /api/documents/{id}/cases/{caseIndex}/fields/{fieldId}` | Saved decision and report progress. Use the zero-based `case_index` in the extraction. |
 
 Send JSON with `Content-Type: application/json`. Accepted bodies are `{"action":"accept"}`, `{"action":"reject"}`, `{"action":"clear"}` or an edit such as `{"action":"edit","value":54}` for an integer field. Supply actual numbers, ISO dates, catalog codes or arrays as appropriate. Invalid actions and values return 400. Unknown reports, cases and fields return 404.
+
+The UI includes the document's `reviewRevision` as the `X-Review-Revision` header on every PATCH. API clients can send the same optional header. When the source, extraction or catalog has changed, the server returns 409 and leaves the decisions untouched. Reload the report and check the new value before retrying.
 
 ## Tests and a synthetic example
 

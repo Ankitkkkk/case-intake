@@ -11,6 +11,7 @@ export function shortcut(event: KeyboardEvent) {
 
 interface Props {
   docId: string
+  revision: string
   index: number
   field: Field
   result: FieldResult
@@ -18,7 +19,7 @@ interface Props {
   onSave: (decision: Decision | null) => void
 }
 
-export function DecisionEditor({ docId, index, field, result, decision, onSave }: Props) {
+export function DecisionEditor({ docId, revision, index, field, result, decision, onSave }: Props) {
   const [draft, setDraft] = useState<InputValue>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,7 +32,7 @@ export function DecisionEditor({ docId, index, field, result, decision, onSave }
       const response = await fetch('/api/documents/' + encodeURIComponent(docId) + '/cases/' + index +
           '/fields/' + encodeURIComponent(field.id), {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Review-Revision': revision },
         body: JSON.stringify({ action, value })
       })
       const body = await response.json()
