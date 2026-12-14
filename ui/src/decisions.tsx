@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { editValue, FieldControl, inputValue, type InputValue } from './controls.js'
 import { display, type Decision, type Field, type FieldResult } from './model.js'
 
@@ -9,6 +9,12 @@ export function shortcut(event: KeyboardEvent) {
   return event.key.toLowerCase()
 }
 
+export interface EditorState {
+  draft?: InputValue
+  busy?: boolean
+  error?: string
+}
+
 interface Props {
   docId: string
   revision: string
@@ -16,17 +22,17 @@ interface Props {
   field: Field
   result: FieldResult
   decision?: Decision
+  state?: EditorState
+  update: (state?: EditorState) => void
   onSave: (decision: Decision | null) => void
 }
 
-export function DecisionEditor({ docId, revision, index, field, result, decision, onSave }: Props) {
-  const [draft, setDraft] = useState<InputValue>()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+export function DecisionEditor({ docId, revision, index, field, result, decision, state, update, onSave }: Props) {
+  const { draft, busy } = state ?? {}
+  const setDraft = (value: InputValue) => update({ draft: value })
   async function save(action: Decision['action'] | 'clear') {
     if (busy) return
-    setBusy(true)
-    setError('')
+    update({ draft, busy: true })
     try {
       const value = action === 'edit' && draft !== undefined ? editValue(field, draft) : undefined
       const response = await fetch('/api/documents/' + encodeURIComponent(docId) + '/cases/' + index +
@@ -38,11 +44,10 @@ export function DecisionEditor({ docId, revision, index, field, result, decision
       const body = await response.json()
       if (!response.ok) throw new Error(body.error || 'Could not save this decision.')
       onSave(body.decision)
-      setDraft(undefined)
+      update()
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Check your connection and try again.')
-    } finally {
-      setBusy(false)
+      const reason = failure instanceof Error ? failure.message : 'Check your connection and try again.'
+      update({ draft, error: `Case ${index + 1} · ${field.label ?? field.id} was not saved. ${reason}` })
     }
   }
 
@@ -67,19 +72,15 @@ export function DecisionEditor({ docId, revision, index, field, result, decision
       <FieldControl field={field} value={draft} change={busy ? undefined : setDraft}/>
       {field.type === 'string_list' && <small>One item per line. Clear the list to record none.</small>}
     </div>}
-    {error && <p role="alert" className="warning">Not saved. {error}</p>}
     <div className="actions" aria-label="Review actions">
       {draft === undefined ? <>
         <button className="primary" disabled={busy} onClick={() => save('accept')}>Accept</button>
         <button disabled={busy} onClick={() => save('reject')}>Reject</button>
-        <button disabled={busy} onClick={() => {
-          setDraft(inputValue(field, decision?.value ?? result.value))
-          setError('')
-        }}>Edit</button>
+        <button disabled={busy} onClick={() => setDraft(inputValue(field, decision?.value ?? result.value))}>Edit</button>
         {decision && <button disabled={busy} onClick={() => save('clear')}>Clear</button>}
       </> : <>
         <button className="primary" disabled={busy} onClick={() => save('edit')}>Save edit</button>
-        <button disabled={busy} onClick={() => { setDraft(undefined); setError('') }}>Cancel</button>
+        <button disabled={busy} onClick={() => update()}>Cancel</button>
       </>}
       {busy && <small role="status">Saving…</small>}
     </div>

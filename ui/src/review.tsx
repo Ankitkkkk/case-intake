@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { atRisk, display, sectionsOf, type Catalog, type Detail, type Patient, type Decision } from './model.js'
 import { Source, evidenceFor, useFieldSelection } from './source.js'
-import { DecisionEditor, shortcut } from './decisions.js'
+import { DecisionEditor, shortcut, type EditorState } from './decisions.js'
 
 export function FieldCatalog({ catalog }: { catalog: Catalog }) {
   const groups = sectionsOf(catalog)
@@ -43,9 +43,23 @@ export function Report({ document, catalog }: ReviewProps) {
   const [index, setIndex] = useState(0)
   const patient = cases[index]
   const [decisions, setDecisions] = useState(document.decisions ?? {})
+  // A field editor unmounts on navigation, even if its request is still in flight.
+  const [editors, setEditors] = useState<Record<string, EditorState>>({})
   const total = cases.reduce((count, c) => count + Object.keys(c.fields).length, 0)
   const reviewed = Object.values(decisions).reduce((count, d) => count + Object.keys(d).length, 0)
   const caseIndex = patient?.case_index ?? index
+  function editorFor(id: string) {
+    const key = caseIndex + '/' + id
+    function update(state?: EditorState) {
+      setEditors(previous => {
+        const next = { ...previous }
+        if (state) next[key] = state
+        else delete next[key]
+        return next
+      })
+    }
+    return { state: editors[key], update }
+  }
   function record(id: string, decision: Decision | null) {
     setDecisions(previous => {
       const fields = { ...previous[caseIndex] }
@@ -67,8 +81,10 @@ export function Report({ document, catalog }: ReviewProps) {
       These values use catalog {catalog_version}. Run <code>./replay.sh</code> with this catalog, then refresh.
     </p>}
     {patient && flags.length > 0 && <div className="flags">{flags.map(f => <span key={f}>{f.replaceAll('_',' ')}</span>)}</div>}
+    {Object.entries(editors).map(([key, state]) => state.error &&
+      <p key={key} className="warning" role="alert">{state.error}</p>)}
     <ReviewDesk key={index} document={document} catalog={catalog} patient={patient}
-      decisions={decisions[caseIndex] ?? {}} record={record}/>
+      decisions={decisions[caseIndex] ?? {}} record={record} editorFor={editorFor}/>
   </>
 }
 
@@ -90,10 +106,11 @@ function NoCase({ flags }: { flags: string[] }) {
 interface DeskProps extends ReviewProps {
   patient?: Patient
   decisions: Record<string, Decision>
+  editorFor: (id: string) => { state?: EditorState, update: (state?: EditorState) => void }
   record: (id: string, decision: Decision | null) => void
 }
 
-function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps) {
+function ReviewDesk({ document, catalog, patient, decisions, record, editorFor }: DeskProps) {
   const [riskOnly, setRiskOnly] = useState(false)
   const evidence = useMemo(() => evidenceFor(document.text, patient), [document.text, patient])
   const groups = sectionsOf(catalog)
@@ -179,7 +196,7 @@ function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps
                     {evidence.invalid.has(field.id) && <p role="alert" className="warning">Evidence does not match the source.</p>}
                     {result?.note && <p>{result.note}</p>}
                     {result && <DecisionEditor docId={document.id} revision={document.reviewRevision} index={patient.case_index}
-                      field={field} result={result} decision={decision} onSave={d => record(field.id, d)}/>}
+                      {...editorFor(field.id)} field={field} result={result} decision={decision} onSave={d => record(field.id, d)}/>}
                     {field.guidance && <details><summary>Field guidance</summary><p>{field.guidance}</p></details>}
                   </div>}
                 </div>

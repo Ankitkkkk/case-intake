@@ -17,9 +17,13 @@ function exerciseReview() {
     provenance: [{ start: prefix.length, end: text.length, quote: 'Observed' }] }
   const reports = ['left', 'right'].map(id => ({ id, title: id, text, reviewRevision: stamp,
     extraction: { catalog_version: '1', cases: [{ case_index: 0, fields: { a: result, b: result } }] } }))
+  let respondToEdit
   window.fetch = async (path, options) => {
     if (options.method === 'PATCH') {
       if (options.headers['X-Review-Revision'] !== stamp) throw new Error('Missing revision')
+      if (JSON.parse(options.body).action === 'edit') {
+        return new Promise(resolve => { respondToEdit = resolve })
+      }
       return Response.json({ error: 'Refresh required' }, { status: 409 })
     }
     if (path === '/api/catalog') return Response.json(catalog)
@@ -60,6 +64,27 @@ function exerciseReview() {
       await until(() => document.querySelector('.selected').textContent.includes('Second'), 'Shared field')
       document.querySelector('.actions .primary').click()
       await until(() => document.querySelector('[role=alert]')?.textContent.includes('Refresh required'), 'Stale save')
+      all('.actions button').find(button => button.textContent === 'Edit').click()
+      await until(() => document.querySelector('.edit input'), 'Edit field')
+      const input = document.querySelector('.edit input')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'Correction')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await until(() => !document.querySelector('[role=alert]'), 'Edit clears old warning')
+      document.querySelector('.actions .primary').click()
+      await until(() => respondToEdit && document.querySelector('.actions [role=status]'), 'Pending edit')
+      all('.field-button')[0].click()
+      await until(() => document.querySelector('.selected').textContent.includes('First'), 'Move before response')
+      respondToEdit(Response.json({ error: 'Refresh required' }, { status: 409 }))
+      await until(() => all('[role=alert]').some(el => el.textContent.includes('Second') &&
+        el.textContent.includes('Refresh required')), 'Failed save must stay visible on the next field')
+      all('.field-button')[1].click()
+      await until(() => document.querySelector('.edit input')?.value === 'Correction', 'Preserve failed draft')
+      respondToEdit = undefined
+      document.querySelector('.actions .primary').click()
+      await until(() => respondToEdit, 'Retry edit')
+      respondToEdit(Response.json({ decision: { action: 'edit', value: 'Correction' } }))
+      await until(() => !document.querySelector('[role=alert]') && document.querySelector('.selected .edited')?.textContent === 'Correction'
+        && document.querySelector('.progress')?.textContent.includes('1 of 2'), 'Successful retry')
       location.hash = 'compare/left/right'
       await until(() => all('.compare-sources pre').length === 2, 'Comparison')
       await refocus('button.compare-row', 2)
@@ -74,7 +99,7 @@ function exerciseReview() {
   })
 }
 
-test('reselects evidence in review and comparison and reports stale decisions', () => {
+test('navigates evidence, preserves failed edits and isolates broken review files', () => {
   const folder = mkdtempSync('ui/dist/browser-')
   try {
     for (const file of ['main.js', 'main.css']) copyFileSync('ui/dist/site/' + file, join(folder, file))
