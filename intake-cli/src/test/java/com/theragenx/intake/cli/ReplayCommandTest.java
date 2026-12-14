@@ -1,0 +1,137 @@
+package com.theragenx.intake.cli;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.theragenx.intake.core.SourceDocument;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.DefaultApplicationArguments;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static com.theragenx.intake.cli.ExtractionRequest.JSON;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ReplayCommandTest {
+    @TempDir Path root;
+    private final Path trial = Path.of("src/test/resources/trial");
+    private final TrialCommand command = new TrialCommand(model -> { throw new AssertionError("Live provider requested"); });
+    private Path inputs, fixtures, out, catalog, attempt;
+
+    @BeforeEach void setUp() throws IOException {
+        inputs = Files.createDirectory(root.resolve("inputs"));
+        fixtures = root.resolve("fixtures");
+        out = Files.createDirectory(root.resolve("out"));
+        Files.writeString(out.resolve("previous.json"), "{}");
+        catalog = Files.copy(Path.of("../catalog/field_catalog.json"), root.resolve("catalog.json"));
+        Files.createFile(inputs.resolve("S03.pdf"));
+        Files.copy(trial.resolve("demo.txt"), inputs.resolve("demo.txt"));
+        var source = SourceDocument.discover(inputs).getLast();
+        var store = new RecordingStore(fixtures, "dummy-key");
+        String response = ClaudeProviderTest.response("end_turn", Files.readString(trial.resolve("draft.json")));
+        attempt = store.append(source, "recorded-model", "{}", 200, response);
+        RecordingStore.select(attempt);
+        store.append(source, "ignored-model", "{}", 200, ClaudeProviderTest.response("end_turn", "{\"cases\":[]}"));
+    }
+
+    private JsonNode replay() throws IOException {
+        command.run(new DefaultApplicationArguments("--replay", "--documents=" + inputs, "--fixtures=" + fixtures,
+                "--out=" + out, "--catalog=" + catalog));
+        return JSON.readTree(out.resolve("demo.json").toFile());
+    }
+
+    @Test void replaysTheSelectedAttemptAndAlsoWritesAPdfWithNoRecording() throws Exception {
+        var original = replay();
+        assertEquals("anthropic/recorded-model", original.path("model").asText());
+        assertEquals(42, original.at("/cases/0/fields/patient_age_years/value").intValue());
+        assertEquals("pharmacist", original.at("/cases/0/fields/reporter_type/value").asText());
+        assertFalse(Files.exists(out.resolve("previous.json")));
+        var scan = JSON.readTree(out.resolve("S03.json").toFile());
+        assertEquals("unsupported_format", scan.at("/flags/0").textValue());
+        assertTrue(scan.path("cases").isEmpty());
+        assertEquals(original, replay());
+        assertEquals(attempt.getFileName().toString(), Files.readString(attempt.resolveSibling("selected")));
+    }
+
+    @Test void olderRecordingsDoNotDependOnTheCurrentPromptOrNewChecksum() throws IOException {
+        var record = (ObjectNode) JSON.readTree(attempt.toFile());
+        record.remove("response_digest");
+        record.put("request", "{\"system\":\"Previous prompt\"}");
+        Files.writeString(attempt, record.toString());
+        assertEquals(42, replay().at("/cases/0/fields/patient_age_years/value").intValue());
+        Files.writeString(attempt, record.put("response", "damaged").toString());
+        assertThrows(IOException.class, this::replay);
+        assertTrue(Files.exists(out.resolve("demo.json")));
+    }
+
+    @Test void aReplacementCatalogRevalidatesFromTheSameRecording() throws Exception {
+        Files.writeString(catalog, """
+                {"catalog_version":"changed","fields":[
+                  {"id":"new_field","type":"string"},
+                  {"id":"reporter_type","type":"coded","options":[{"code":"other"}]},
+                  {"id":"patient_age_years","type":"integer","validation":{"max":41}},
+                  {"id":"event_terms","type":"string_list"}]}
+                """);
+        var result = replay();
+        assertEquals("changed", result.get("catalog_version").asText());
+        var fields = result.at("/cases/0/fields");
+        assertEquals(4, fields.size());
+        assertFalse(fields.has("suspect_drug_name"));
+        assertEquals("rash", fields.at("/event_terms/value/0").textValue());
+        for (String id : java.util.List.of("new_field", "reporter_type", "patient_age_years")) {
+            assertEquals("unknown", fields.path(id).path("status").textValue());
+            assertFalse(fields.path(id).has("value"));
+            assertFalse(fields.path(id).path("note").asText().isBlank());
+        }
+    }
+
+    private void expectIntactOutput() throws IOException {
+        var error = assertThrows(IOException.class, this::replay);
+        assertTrue(error.getMessage().contains("demo"), error::getMessage);
+        assertEquals("{}", Files.readString(out.resolve("previous.json")));
+        assertFalse(Files.exists(out.resolve("S03.json")));
+        try (var paths = Files.list(root)) {
+            assertFalse(paths.anyMatch(p -> p.getFileName().toString().startsWith(".replay-")));
+        }
+    }
+
+    @Test void missingAttemptAbortsTheWholeReplacement() throws IOException {
+        Files.delete(attempt);
+        expectIntactOutput();
+    }
+
+    @Test void changedSourceCannotReuseTheRecording() throws IOException {
+        Files.writeString(inputs.resolve("demo.txt"), "changed text");
+        expectIntactOutput();
+    }
+
+    @Test void rejectsAnInvalidSelectionOrMismatchedMetadata() throws IOException {
+        var marker = attempt.resolveSibling("selected");
+        Files.writeString(marker, "../" + attempt.getFileName());
+        expectIntactOutput();
+        RecordingStore.select(attempt);
+        var record = (ObjectNode) JSON.readTree(attempt.toFile());
+        for (String key : java.util.List.of("operation", "attempt", "source_digest", "source_id", "provider", "status", "response")) {
+            Files.writeString(attempt, record.deepCopy().put(key, "invalid").toString());
+            expectIntactOutput();
+        }
+    }
+
+    @Test void aSelectedTruncationReproducesThePublishedProcessingFailure() throws IOException {
+        var source = SourceDocument.discover(inputs).getLast();
+        var store = new RecordingStore(fixtures, "dummy-key");
+        RecordingStore.select(store.append(source, "recorded-model", "{}", 200, ClaudeProviderTest.response("max_tokens", "{")));
+        var result = replay();
+        assertTrue(result.get("cases").isEmpty());
+        assertTrue(result.get("flags").toString().contains("processing_failure"));
+    }
+
+    @Test void replayRejectsLiveOrTrialOptions() {
+        for (String other : java.util.List.of("--live", "--draft=file", "--batch", "--id=demo", "--model=other")) {
+            assertThrows(IllegalArgumentException.class, () -> command.run(new DefaultApplicationArguments("--replay", other)));
+        }
+    }
+}

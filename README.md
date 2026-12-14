@@ -1,6 +1,6 @@
 # Case intake
 
-This branch implements the first three tasks of the [foundation plan](docs/superpowers/plans/2026-12-13-intake-foundation.md). The CLI handles a single report or an explicit batch. You can try it with a hand-written draft and no API key. The [full design](docs/superpowers/specs/2026-12-13-case-intake-design.md) also covers later work on batch replay, live calibration, duplicate detection, the review API and React screens.
+The CLI handles single reports, live batches and offline replay. You can try it with a hand-written draft and no API key. See the [foundation plan](docs/superpowers/plans/2026-12-13-intake-foundation.md) and [full design](docs/superpowers/specs/2026-12-13-case-intake-design.md).
 
 ## Run the offline example
 
@@ -18,6 +18,12 @@ Use JDK 21 and set `JAVA_HOME` to that installation. Run the commands from the r
 Open `intake-cli/target/demo/demo.json`. The example has one synthetic patient, four extracted fields and twelve unknown fields under the supplied catalog. The initial emoji lets you check that the saved offsets count Unicode code points. The draft contains model-shaped data, so this example tests validation and evidence placement without measuring model accuracy.
 
 The ID is the filename stem. Input discovery walks `documents/` by default, uses UTF-8 text when a matching PDF exists and flags a PDF alone as `unsupported_format`. The CLI accepts `--catalog=PATH` and `--out=DIR`, defaulting to `catalog/field_catalog.json` and `out/`. It validates the completed document against [the supplied schema](schema/extraction.schema.json) before atomically replacing the output.
+
+## Replay a recorded batch offline
+
+Run `./replay.sh` or `./replay.sh path/to/another-catalog.json` with a populated Maven cache. A recording is required for each text document. No live fixtures ship with this milestone, so until you supply them, use the offline example above. You can set `INTAKE_FIXTURES` to an alternative fixture directory.
+
+Replay reads the selected attempt for each source ID and SHA-256 digest. It uses the recorded model and raw response, applies the current catalog, and handles PDFs without a text layer locally. It never constructs a live provider. It reproduces recorded refusals and truncations as flagged documents. A missing selection, mismatched record or validation error stops the run before publication. Reserve `out/` for generated JSON files. A successful replay replaces that entire directory.
 
 ## Run the tests
 

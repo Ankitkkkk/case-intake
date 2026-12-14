@@ -1,5 +1,6 @@
 package com.theragenx.intake.cli;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.theragenx.intake.core.SourceDocument;
 import java.io.IOException;
@@ -22,20 +23,56 @@ final class RecordingStore {
             throw new IOException("Invalid recording source ID");
     }
 
+    private static String digest(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
+    }
+
     Path append(SourceDocument src, String model, String request, Integer status, String response) throws IOException {
         String id = src.id();
-        String digest;
-        try {
-            digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(src.text().orElseThrow().getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
+        String digest = digest(src.text().orElseThrow());
         Path dir = Files.createDirectories(root.resolve("extract").resolve(id).resolve(digest));
         var record = ExtractionRequest.JSON.createObjectNode().put("operation","extract")
                 .put("source_id",id).put("source_digest",digest).put("provider",ClaudeProvider.PROVIDER_NAME)
                 .put("model",clean(model)).put("request",clean(request));
         if (status == null) record.put("transport_failure","Transport failure");
-        else record.put("status",status).put("response",clean(response));
+        else {
+            String body = clean(response);
+            record.put("status",status).put("response",body).put("response_digest", digest(body));
+        }
         return publish(dir,record);
+    }
+
+    static JsonNode selected(Path root, SourceDocument source) throws IOException {
+        String id = source.id();
+        String digest = digest(source.text().orElseThrow());
+        Path dir = root.resolve("extract").resolve(id).resolve(digest);
+        Path marker = dir.resolve("selected");
+        if (!Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Missing selection for " + id + " and source digest " + digest);
+        }
+        String name = Files.readString(marker).strip();
+        if (!name.matches("attempt-[0-9]{8}\\.json") || !Files.isRegularFile(dir.resolve(name), LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Missing or invalid selected attempt for " + id);
+        }
+        int number = Integer.parseInt(name.substring(8, 16));
+        var record = ExtractionRequest.JSON.readTree(dir.resolve(name).toFile());
+        if (record == null || !id.equals(record.path("source_id").textValue())
+                || !digest.equals(record.path("source_digest").textValue())
+                || !"extract".equals(record.path("operation").textValue())
+                || !ClaudeProvider.PROVIDER_NAME.equals(record.path("provider").textValue())
+                || !record.path("model").isTextual() || record.get("model").asText().isBlank()
+                || !record.path("attempt").isInt() || number < 1 || number != record.get("attempt").intValue()
+                || !record.path("status").isInt() || record.get("status").intValue() != 200
+                || !record.path("request").isTextual() || !record.path("response").isTextual()) {
+            throw new IOException("Invalid recording metadata for " + id);
+        }
+        if (record.has("response_digest") && !digest(record.get("response").textValue()).equals(record.get("response_digest").textValue())) {
+            throw new IOException("Damaged response for " + id);
+        }
+        return record;
     }
 
     private static Path publish(Path dir, ObjectNode record) throws IOException {

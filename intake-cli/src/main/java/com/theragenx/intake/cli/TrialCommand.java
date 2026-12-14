@@ -25,23 +25,32 @@ final class TrialCommand {
     public void run(ApplicationArguments args) throws IOException {
         boolean live = flag(args, "live");
         boolean batch = flag(args, "batch");
-        if (live == args.containsOption("draft")) {
-            throw new IllegalArgumentException("Choose exactly one of --draft=FILE or --live");
+        boolean replay = flag(args, "replay");
+        if (replay && (live || batch || args.containsOption("draft") || args.containsOption("id") || args.containsOption("model"))) {
+            throw new IllegalArgumentException("Use --replay alone to rebuild all outputs from recordings");
+        }
+        if (!replay && live == args.containsOption("draft")) {
+            throw new IllegalArgumentException("Choose exactly one of --draft=FILE, --live or --replay");
         }
         if (batch && (!live || args.containsOption("id"))) {
             throw new IllegalArgumentException("Use --batch with --live and without --id");
         }
-        String id = batch ? null : option(args, "id", null);
+        String id = batch || replay ? null : option(args, "id", null);
         Path documents = Path.of(option(args, "documents", "documents"));
         Path out = Path.of(option(args, "out", "out"));
         Path catalogPath = Path.of(option(args, "catalog", "catalog/field_catalog.json"));
         var catalog = Catalog.parse(json.readTree(catalogPath.toFile()));
         var inputs = SourceDocument.inputs(documents);
-        if (!batch) {
+        if (id != null) {
             inputs = List.of(inputs.stream().filter(input -> input.id().equals(id)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("No document with ID " + id)));
         }
         if (inputs.isEmpty()) throw new IllegalArgumentException("No documents in " + documents);
+        if (replay) {
+            Path fixtures = Path.of(option(args, "fixtures", System.getenv().getOrDefault("INTAKE_FIXTURES", "fixtures")));
+            ReplayCommand.run(inputs, catalog, fixtures, out);
+            return;
+        }
 
         String modelId = option(args, "model", ClaudeProvider.DEFAULT_MODEL);
         ModelProvider provider = live && inputs.stream().anyMatch(SourceDocument.Input::hasText)

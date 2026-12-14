@@ -22,6 +22,8 @@ final class ExtractionRequest {
             Withhold both and explain any partial pair when the report supports only one.
             Keep negated symptoms separate from observed reactions. Distinguish suspect medicines from
             concomitants and from medicines used to treat the reaction. Never guess ambiguous dates or values.
+            When the report gives a complete calendar date but calls it approximate, extract that date with
+            basis derived and confidence medium. Use unknown when only a vague period is given.
             Use one string per value, catalog option codes and ISO dates. Use unknown for unreported values
             and conflict for incompatible values, naming both candidates in note. For either status use empty
             values and none for basis and confidence. Cap derived confidence at medium.

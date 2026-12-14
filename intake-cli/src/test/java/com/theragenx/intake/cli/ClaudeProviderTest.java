@@ -220,6 +220,14 @@ class ClaudeProviderTest {
         }
     }
 
+    @Test void promptDistinguishesApproximateCalendarDatesFromVaguePeriods() {
+        String prompt = ExtractionRequest.body("stub", 300, "medium", SOURCE, catalog())
+                .get("system").asText().replaceAll("\\s+", " ");
+        assertTrue(prompt.contains("complete calendar date but calls it approximate"));
+        assertTrue(prompt.contains("basis derived and confidence medium"));
+        assertTrue(prompt.contains("Use unknown when only a vague period is given"));
+    }
+
     @Test void effortConfigurationAndPublishedDefaults() throws Exception {
         assertEquals(32000,ClaudeProvider.DEFAULT_LIMITS.outputTokens());
         assertEquals(java.time.Duration.ofSeconds(600),ClaudeProvider.DEFAULT_READ_TIMEOUT);
