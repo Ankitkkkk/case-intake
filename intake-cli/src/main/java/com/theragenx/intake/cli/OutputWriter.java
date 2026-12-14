@@ -7,6 +7,7 @@ import com.networknt.schema.SpecificationVersion;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
@@ -38,9 +39,22 @@ final class OutputWriter {
         writeValidated(directory.resolve("duplicates.json"), groups, null, DUPLICATES);
     }
 
+    /** Match both the filename and the output schema before replacing or removing existing data. */
+    static void requireOutput(Path file) throws IOException {
+        String name = file.getFileName().toString();
+        if (name.endsWith(".json") && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            var previous = ExtractionRequest.JSON.readTree(file.toFile());
+            boolean index = name.equals("duplicates.json");
+            if (previous != null && (index || name.equals(previous.path("document_id").asText() + ".json"))
+                    && (index ? DUPLICATES : SCHEMA).validate(previous).isEmpty()) return;
+        }
+        throw new IOException("Refusing to replace a non-output file: " + file);
+    }
+
     private static void writeValidated(Path target, JsonNode result, Path attempt, Schema schema) throws IOException {
         var errors = schema.validate(result);
         if (!errors.isEmpty()) throw new IllegalArgumentException("Invalid output: " + errors.getFirst());
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) requireOutput(target);
 
         Path directory = Files.createDirectories(target.toAbsolutePath().getParent());
         Path temporary = Files.createTempFile(directory, ".extraction-", ".tmp");

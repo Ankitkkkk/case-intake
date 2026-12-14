@@ -20,12 +20,15 @@ class ReplayCommandTest {
     private final Path trial = Path.of("src/test/resources/trial");
     private final TrialCommand command = new TrialCommand(model -> { throw new AssertionError("Live provider requested"); });
     private Path inputs, fixtures, out, catalog, attempt;
+    private static final String PREVIOUS = """
+            {"document_id":"previous","catalog_version":"old","cases":[]}
+            """;
 
     @BeforeEach void setUp() throws IOException {
         inputs = Files.createDirectory(root.resolve("inputs"));
         fixtures = root.resolve("fixtures");
         out = Files.createDirectory(root.resolve("out"));
-        Files.writeString(out.resolve("previous.json"), "{}");
+        Files.writeString(out.resolve("previous.json"), PREVIOUS);
         catalog = Files.copy(Path.of("../catalog/field_catalog.json"), root.resolve("catalog.json"));
         Files.createFile(inputs.resolve("S03.pdf"));
         Files.copy(trial.resolve("demo.txt"), inputs.resolve("demo.txt"));
@@ -92,11 +95,19 @@ class ReplayCommandTest {
     private void expectIntactOutput() throws IOException {
         var error = assertThrows(IOException.class, this::replay);
         assertTrue(error.getMessage().contains("demo"), error::getMessage);
-        assertEquals("{}", Files.readString(out.resolve("previous.json")));
+        assertEquals(PREVIOUS, Files.readString(out.resolve("previous.json")));
         assertFalse(Files.exists(out.resolve("S03.json")));
         try (var paths = Files.list(root)) {
             assertFalse(paths.anyMatch(p -> p.getFileName().toString().startsWith(".replay-")));
         }
+    }
+
+    @Test void replayNeverDeletesUnrelatedJsonAlongsideOldOutputs() throws IOException {
+        var foreign = Files.copy(catalog, out.resolve("field_catalog.json"));
+        assertThrows(IOException.class, this::replay);
+        assertEquals(-1, Files.mismatch(catalog, foreign));
+        assertEquals(PREVIOUS, Files.readString(out.resolve("previous.json")));
+        assertFalse(Files.exists(out.resolve("demo.json")));
     }
 
     @Test void missingAttemptAbortsTheWholeReplacement() throws IOException {

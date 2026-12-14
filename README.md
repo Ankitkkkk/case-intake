@@ -34,7 +34,9 @@ python3 tools/check.py --catalog catalog/field_catalog.json --answers answers --
 
 Replay reads the selected recorded response for each document ID and SHA-256 of its UTF-8 text. It rechecks the evidence and catalog, validates each extraction and rebuilds [duplicates.json](out/duplicates.json). It makes no model calls. [NOTES.md](NOTES.md) includes the checker output, uncertainties and design choices.
 
-**Reserve `out/` for generated JSON.** Replay stages all 12 reports and the duplicate index, then replaces the directory. A missing selection, damaged response or schema failure stops publication. To try a modified catalog, stop the server and use the same path for both commands.
+**Reserve `out/` for generated JSON.** Replay stages all 12 reports and the duplicate index, then replaces the directory. A missing selection, damaged response or schema failure stops publication. The CLI checks existing outputs against their filenames and schemas before replacement. If replay finds a foreign or damaged file, move it out of the directory before retrying.
+
+To try a modified catalog, stop the server and use the same path for both commands.
 
 ```sh
 ./replay.sh path/to/catalog.json

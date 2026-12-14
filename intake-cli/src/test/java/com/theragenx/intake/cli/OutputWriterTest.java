@@ -22,6 +22,16 @@ class OutputWriterTest {
         assertEquals(saved, Files.readString(output));
     }
 
+    @Test void neverOverwritesAnAnswerWithTheSameDocumentId(@TempDir Path out) throws Exception {
+        var result = new ObjectMapper().readTree(Path.of("../schema/EXAMPLE-output-D01.json").toFile());
+        var answer = """
+                {"document_id":"D01","cases":[{"fields":{"some_field":{"accept":["value"]}}}]}
+                """;
+        var target = Files.writeString(out.resolve("D01.json"), answer);
+        assertThrows(java.io.IOException.class, () -> OutputWriter.write(target, result));
+        assertEquals(answer, Files.readString(target));
+    }
+
     @Test void markerPublicationFailureRestoresThePreviousOutput(@TempDir Path out) throws Exception {
         var result = new ObjectMapper().readTree(Path.of("../schema/EXAMPLE-output-D01.json").toFile());
         var target = out.resolve("sample.json");
@@ -30,9 +40,10 @@ class OutputWriterTest {
         Files.createDirectory(recordings.resolve("selected"));
         assertThrows(java.io.IOException.class, () -> OutputWriter.write(target,result,attempt));
         assertFalse(Files.exists(target));
-        Files.writeString(target,"previous output");
+        var previous = "{\"document_id\":\"sample\",\"catalog_version\":\"old\",\"cases\":[]}";
+        Files.writeString(target, previous);
         assertThrows(java.io.IOException.class, () -> OutputWriter.write(target,result,attempt));
-        assertEquals("previous output",Files.readString(target));
+        assertEquals(previous,Files.readString(target));
         assertTrue(Files.isDirectory(recordings.resolve("selected")));
     }
 }

@@ -7,7 +7,6 @@ import com.theragenx.intake.core.SourceDocument;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,10 +76,7 @@ final class ReplayCommand {
 
     private static void checkOutputDirectory(Path directory) throws IOException {
         try (var files = Files.list(directory)) {
-            if (files.anyMatch(p -> !Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)
-                    || !p.getFileName().toString().endsWith(".json"))) {
-                throw new IOException("Refusing to replace a directory containing non-output files: " + directory);
-            }
+            for (var file : files.toList()) OutputWriter.requireOutput(file);
         }
     }
 
