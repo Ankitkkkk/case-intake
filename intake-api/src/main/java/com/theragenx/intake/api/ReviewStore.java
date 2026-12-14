@@ -90,15 +90,23 @@ final class ReviewStore {
         }
         String action = request.path("action").asText();
         boolean edit = action.equals("edit");
-        if (!Set.of("accept", "reject", "edit").contains(action)
+        if (!Set.of("accept", "reject", "edit", "clear").contains(action)
                 || request.size() != (edit ? 2 : 1) || edit != request.has("value")) {
-            throw new IllegalArgumentException("Choose accept, reject, or edit with a value");
+            throw new IllegalArgumentException("Choose accept, reject, clear, or edit with a value");
         }
-        var decision = json.createObjectNode().put("action", action)
-                .put("binding", binding(hash(source.text().orElse("")), patient, id));
-        if (edit) decision.set("value", catalog.validateEdit(id, request.get("value")));
         var current = load(source, data, catalog);
-        current.withObjectProperty(String.valueOf(index)).set(id, decision);
+        String key = String.valueOf(index);
+        var fields = current.withObjectProperty(key);
+        ObjectNode decision = null;
+        if ("clear".equals(action)) {
+            fields.remove(id);
+            if (fields.isEmpty()) current.remove(key);
+        } else {
+            decision = json.createObjectNode().put("action", action)
+                    .put("binding", binding(hash(source.text().orElse("")), patient, id));
+            if (edit) decision.set("value", catalog.validateEdit(id, request.get("value")));
+            fields.set(id, decision);
+        }
         Files.createDirectories(directory);
         var temp = Files.createTempFile(directory, ".review-", ".tmp");
         try {

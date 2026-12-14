@@ -127,6 +127,20 @@ class ReviewControllerTest {
         mvc.perform(get("/api/documents/A")).andExpect(jsonPath("$.decisions").isEmpty());
     }
 
+    @Test void clearingRemovesJustOneDecisionAndIsIdempotent() throws Exception {
+        publish();
+        for (var path : java.util.List.of(FIELD, FIELD.replace("/0/", "/1/"))) {
+            decide(path, "{\"action\":\"accept\"}").andExpect(status().isOk());
+        }
+        for (int i = 0; i < 2; i++) {
+            decide(FIELD, "{\"action\":\"clear\"}").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.reviewedFields").value(1))
+                    .andExpect(jsonPath("$.decision").value(org.hamcrest.Matchers.nullValue()));
+        }
+        mvc.perform(get("/api/documents/A")).andExpect(jsonPath("$.decisions['0']").doesNotExist())
+                .andExpect(jsonPath("$.decisions['1'].custom.action").value("accept"));
+    }
+
     @Test void aStorageFailureIsReportedWithoutChangingTheExtraction() throws Exception {
         publish();
         Files.createFile(root.resolve("reviews"));

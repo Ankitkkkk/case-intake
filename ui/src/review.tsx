@@ -46,8 +46,13 @@ export function Report({ document, catalog }: ReviewProps) {
   const total = cases.reduce((count, c) => count + Object.keys(c.fields).length, 0)
   const reviewed = Object.values(decisions).reduce((count, d) => count + Object.keys(d).length, 0)
   const caseIndex = patient?.case_index ?? index
-  function record(id: string, decision: Decision) {
-    setDecisions(previous => ({ ...previous, [caseIndex]: { ...previous[caseIndex], [id]: decision } }))
+  function record(id: string, decision: Decision | null) {
+    setDecisions(previous => {
+      const fields = { ...previous[caseIndex] }
+      if (decision) fields[id] = decision
+      else delete fields[id]
+      return { ...previous, [caseIndex]: fields }
+    })
   }
   return <>
     <div className="case-heading">
@@ -83,7 +88,7 @@ function NoCase({ flags }: { flags: string[] }) {
 interface DeskProps extends ReviewProps {
   patient?: Patient
   decisions: Record<string, Decision>
-  record: (id: string, decision: Decision) => void
+  record: (id: string, decision: Decision | null) => void
 }
 
 function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps) {
@@ -161,7 +166,7 @@ function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps
                         {edited ? 'Edited' : decision.action === 'accept' ? 'Accepted' : 'Rejected'}
                       </small>}
                     </span>
-                    <strong className={edited ? 'edited' : decision?.action === 'reject' ? 'rejected' : ''}>
+                    <strong className={edited ? 'edited' : decision?.action === 'reject' && status === 'extracted' ? 'rejected' : ''}>
                       {edited ? display(field, decision.value) : result?.value === undefined && result?.note ?
                         <small className="preview">{result.note}</small> : display(field, result?.value)}
                     </strong>

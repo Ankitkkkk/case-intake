@@ -83,3 +83,13 @@ test('editor sends numbers, independent list entries and deliberate empty lists'
   assert.deepEqual(editValue({type:'string_list'}, ['']), [])
   assert.deepEqual(editValue({type:'coded_multi'}, ['a','b']), ['a','b'])
 })
+
+test('a rejected conflict keeps a legible note and can be cleared', () => {
+  const fields = { added: { status: 'conflict', note: 'A or B' } }
+  const document = { id: 'a', title: 'Test', text: 'Two values',
+    decisions: { 0: { added: { action: 'reject' } } },
+    extraction: { catalog_version:'next', cases:[{case_index:0, fields}] } }
+  const html = renderToStaticMarkup(createElement(Report, { document, catalog }))
+  assert.ok(html.includes('Clear'))
+  assert.doesNotMatch(html, /class="rejected"/)
+})

@@ -15,14 +15,14 @@ interface Props {
   field: Field
   result: FieldResult
   decision?: Decision
-  onSave: (decision: Decision) => void
+  onSave: (decision: Decision | null) => void
 }
 
 export function DecisionEditor({ docId, index, field, result, decision, onSave }: Props) {
   const [draft, setDraft] = useState<InputValue>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  async function save(action: Decision['action']) {
+  async function save(action: Decision['action'] | 'clear') {
     if (busy) return
     setBusy(true)
     setError('')
@@ -75,6 +75,7 @@ export function DecisionEditor({ docId, index, field, result, decision, onSave }
           setDraft(inputValue(field, decision?.value ?? result.value))
           setError('')
         }}>Edit</button>
+        {decision && <button disabled={busy} onClick={() => save('clear')}>Clear</button>}
       </> : <>
         <button className="primary" disabled={busy} onClick={() => save('edit')}>Save edit</button>
         <button disabled={busy} onClick={() => { setDraft(undefined); setError('') }}>Cancel</button>
