@@ -1,6 +1,6 @@
 # Case intake
 
-This branch implements the first three tasks of the [foundation plan](docs/superpowers/plans/2026-12-13-intake-foundation.md). The CLI processes one report at a time. You can try it with a hand-written draft and no API key. The [full design](docs/superpowers/specs/2026-12-13-case-intake-design.md) also covers later work on batch replay, live calibration, duplicate detection, the review API and React screens.
+This branch implements the first three tasks of the [foundation plan](docs/superpowers/plans/2026-12-13-intake-foundation.md). The CLI handles a single report or an explicit batch. You can try it with a hand-written draft and no API key. The [full design](docs/superpowers/specs/2026-12-13-case-intake-design.md) also covers later work on batch replay, live calibration, duplicate detection, the review API and React screens.
 
 ## Run the offline example
 
@@ -34,6 +34,14 @@ The frontend tests use Node.js 20 or newer and the TypeScript compiler installed
 ## Live mode and recordings
 
 Use exactly one of `--draft=FILE` and `--live`. **Live mode sends the selected report and catalog to the configured provider and can incur charges.** It requires `ANTHROPIC_API_KEY` in the environment for text reports. The model defaults to `claude-sonnet-5-5` and can be overridden with `--model=ID`. Only set `ANTHROPIC_BASE_URL` for a trusted endpoint because it receives the API key.
+
+With credentials configured, use `--id=ID --live` to process one document. To process the full input tree in ID order with one shared provider and rate budget, run the following after packaging the CLI.
+
+```sh
+"$JAVA_HOME/bin/java" -jar intake-cli/target/intake-cli-0.1.0-SNAPSHOT.jar --batch --live
+```
+
+A batch continues after an individual read, provider or output failure. It lists the failed IDs and exits with status 1 after finishing the remaining documents. PDF-only inputs produce flagged files without a request and count as handled.
 
 The Spring HTTP client calls the Claude Messages API. It makes up to three attempts per report. Request and token limits apply within a provider instance and reset on a fresh CLI invocation. They do not cap spending across processes. Transport or credential errors leave existing output intact. A refused, truncated or persistently malformed response produces a flagged result and a nonzero exit.
 

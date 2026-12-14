@@ -9,9 +9,11 @@ import org.springframework.boot.ApplicationArguments;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
-/** Process a single document. Credentials and the live adapter are loaded only on explicit opt-in. */
+/** Process one document or an explicit batch. Credentials and the live adapter are loaded only on explicit opt-in. */
 final class TrialCommand {
     private final ObjectMapper json = new ObjectMapper();
     private final Function<String, ModelProvider> liveProvider;
@@ -21,40 +23,70 @@ final class TrialCommand {
     }
 
     public void run(ApplicationArguments args) throws IOException {
-        boolean live = args.containsOption("live");
-        if (live == args.containsOption("draft") || (live && !args.getOptionValues("live").isEmpty())) {
+        boolean live = flag(args, "live");
+        boolean batch = flag(args, "batch");
+        if (live == args.containsOption("draft")) {
             throw new IllegalArgumentException("Choose exactly one of --draft=FILE or --live");
         }
-        String id = option(args, "id", null);
+        if (batch && (!live || args.containsOption("id"))) {
+            throw new IllegalArgumentException("Use --batch with --live and without --id");
+        }
+        String id = batch ? null : option(args, "id", null);
         Path documents = Path.of(option(args, "documents", "documents"));
         Path out = Path.of(option(args, "out", "out"));
         Path catalogPath = Path.of(option(args, "catalog", "catalog/field_catalog.json"));
         var catalog = Catalog.parse(json.readTree(catalogPath.toFile()));
-        var source = SourceDocument.discover(documents).stream().filter(d -> d.id().equals(id))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("No document with ID " + id));
+        var inputs = SourceDocument.inputs(documents);
+        if (!batch) {
+            inputs = List.of(inputs.stream().filter(input -> input.id().equals(id)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("No document with ID " + id)));
+        }
+        if (inputs.isEmpty()) throw new IllegalArgumentException("No documents in " + documents);
 
-        JsonNode draft = null;
-        String model = null;
-        ModelProvider.RecordedDraft recorded = null;
-        if (source.text().isPresent()) {
-            if (live) {
-                String modelId = option(args, "model", ClaudeProvider.DEFAULT_MODEL);
-                model = ClaudeProvider.PROVIDER_NAME + "/" + modelId;
-                recorded = liveProvider.apply(modelId).stage(source, catalog);
-                draft = recorded.draft();
-            } else {
-                draft = json.readTree(Path.of(option(args, "draft", null)).toFile());
+        String modelId = option(args, "model", ClaudeProvider.DEFAULT_MODEL);
+        ModelProvider provider = live && inputs.stream().anyMatch(SourceDocument.Input::hasText)
+                ? liveProvider.apply(modelId) : null;
+        var failures = new ArrayList<String>();
+        for (var input : inputs) {
+            try {
+                var source = input.read();
+                if (source.text().isEmpty()) {
+                    publish(out, source, catalog, null, null);
+                } else if (live) {
+                    publish(out, source, catalog, provider.stage(source, catalog), ClaudeProvider.PROVIDER_NAME + "/" + modelId);
+                } else {
+                    var draft = json.readTree(Path.of(option(args, "draft", null)).toFile());
+                    publish(out, source, catalog, new ModelProvider.RecordedDraft(draft, null, null), null);
+                }
+            } catch (IOException | IllegalStateException | IllegalArgumentException failure) {
+                if (!batch || Thread.currentThread().isInterrupted()) throw failure;
+                failures.add(input.id());
+                System.err.println(input.id() + " failed: " + failure.getMessage());
             }
         }
+        if (!failures.isEmpty()) {
+            throw new IllegalStateException("Failed documents: " + String.join(", ", failures));
+        }
+    }
+
+    private static void publish(Path out, SourceDocument source, Catalog catalog,
+                                ModelProvider.RecordedDraft recorded, String model) throws IOException {
+        JsonNode draft = recorded == null ? null : recorded.draft();
         var result = CaseAssembler.assemble(source, catalog, draft, model);
         Path target = out.resolve(source.id() + ".json");
         OutputWriter.write(target, result, recorded == null ? null : recorded.attempt());
         if (source.text().isPresent() && result.path("flags").valueStream()
                 .anyMatch(flag -> "unsupported_format".equals(flag.textValue()))) {
-            throw new IllegalStateException("Unusable draft for " + id + ". See flags in " + target, recorded == null ? null : recorded.failure());
+            throw new IllegalStateException("Unusable draft for " + source.id() + ". See flags in " + target, recorded == null ? null : recorded.failure());
         }
         int count = result.path("cases").size();
         System.out.println(target + " (" + count + (count == 1 ? " case)" : " cases)"));
+    }
+
+    private static boolean flag(ApplicationArguments args, String name) {
+        if (!args.containsOption(name)) return false;
+        if (!args.getOptionValues(name).isEmpty()) throw new IllegalArgumentException("Use --" + name + " without a value");
+        return true;
     }
 
     private static String option(ApplicationArguments args, String name, String fallback) {

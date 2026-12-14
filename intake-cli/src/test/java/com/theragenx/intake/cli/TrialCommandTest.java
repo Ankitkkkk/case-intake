@@ -20,8 +20,8 @@ class TrialCommandTest {
                 {"catalog_version":"trial","fields":[{"id":"detail","type":"string"}]}
                 """);
         var args = new java.util.ArrayList<>(java.util.List.of(
-                "--catalog=" + catalog, "--documents=" + root, "--out=" + root.resolve("output"),
-                "--id=" + id));
+                "--catalog=" + catalog, "--documents=" + root, "--out=" + root.resolve("output")));
+        if (id != null) args.add("--id=" + id);
         args.addAll(java.util.List.of(extra));
         return new DefaultApplicationArguments(args.toArray(String[]::new));
     }
@@ -44,6 +44,49 @@ class TrialCommandTest {
         assertThrows(IllegalArgumentException.class, () -> command.run(options("example", "--live", "--draft=test")));
         assertThrows(IllegalArgumentException.class, () -> command.run(options("example", "--live=false")));
         assertThrows(IllegalArgumentException.class, () -> command.run(options("../example", "--live")));
+        assertThrows(IllegalArgumentException.class, () -> command.run(options(null, "--live")));
+        assertThrows(IllegalArgumentException.class, () -> command.run(options("example", "--live", "--batch")));
+        assertThrows(IllegalArgumentException.class, () -> command.run(options(null, "--live", "--batch=false")));
+        assertThrows(IllegalArgumentException.class, () -> command.run(options(null, "--batch", "--draft=x")));
+    }
+
+    @Test void batchSharesOneProviderAndContinuesAfterEachTypeOfFailure() throws Exception {
+        Path nested = Files.createDirectory(root.resolve("nested"));
+        for (var id : java.util.List.of("a", "c", "d", "z")) Files.writeString(nested.resolve(id + ".txt"), id);
+        Files.write(root.resolve("b.txt"), new byte[] {(byte) 0xff});
+        Files.createFile(nested.resolve("scan.pdf"));
+        var opened = new java.util.ArrayList<String>();
+        var processed = new java.util.ArrayList<String>();
+        var command = new TrialCommand(model -> {
+            opened.add(model);
+            return (source, catalog) -> {
+                processed.add(source.id());
+                return switch (source.id()) {
+                    case "c" -> throw new IOException("Transport failure");
+                    case "d" -> throw new ModelProvider.InvalidResponseException("Refusal");
+                    default -> json.readTree("{\"cases\":[]}");
+                };
+            };
+        });
+        var failure = assertThrows(IllegalStateException.class,
+                () -> command.run(options(null, "--batch", "--live", "--model=fake")));
+        assertEquals(java.util.List.of("fake"), opened);
+        assertEquals(java.util.List.of("a", "c", "d", "z"), processed);
+        assertTrue(failure.getMessage().contains("b, c, d"));
+        Path output = root.resolve("output");
+        assertFalse(Files.exists(output.resolve("c.json")));
+        for (var id : java.util.List.of("d", "scan")) {
+            var result = json.readTree(output.resolve(id + ".json").toFile());
+            assertEquals("unsupported_format", result.at("/flags/0").textValue());
+        }
+        assertEquals("anthropic/fake", json.readTree(output.resolve("z.json").toFile()).get("model").textValue());
+    }
+
+    @Test void batchOfScansDoesNotNeedCredentials() throws Exception {
+        Files.createFile(root.resolve("scan.pdf"));
+        new TrialCommand(model -> { throw new AssertionError("Live provider requested"); })
+                .run(options(null, "--live", "--batch"));
+        assertTrue(Files.isRegularFile(root.resolve("output/scan.json")));
     }
 
     @Test void unsupportedPdfNeedsNeitherADraftNorCredentials() throws Exception {
