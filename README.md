@@ -95,13 +95,12 @@ Send JSON with `Content-Type: application/json`. Accepted bodies are `{"action":
 
 ## Tests and a synthetic example
 
-With dependencies installed, run the following offline. Python 3 is only needed for the checker and listener tests.
+With dependencies installed, run the following offline. Python 3 is only needed for the checker.
 
 ```sh
 ./mvnw -o test
 npm test
 npx --offline tsc --noEmit
-python3 -B -m unittest discover -s tools
 ```
 
 Java tests use local files and simulated providers. A loopback HTTP test skips on systems that deny sockets. To exercise the CLI on a hand-written draft, use the packaged jar from setup.
