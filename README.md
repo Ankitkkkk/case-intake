@@ -67,7 +67,7 @@ INTAKE_FIXTURES=.reviews/live/fixtures \
   --replay --out=.reviews/live/out
 ```
 
-Recordings include report text, request and response bodies or a sanitized transport error. Authentication headers are excluded. Each text has numbered attempts and a `selected` marker under `extract/<id>/<sha256>/`. Use a local filesystem supporting hard links and atomic moves.
+Recordings include report text, request and response bodies or a sanitized transport error. Authentication headers are excluded. Each text has numbered attempts and a `selected` marker under `extract/<id>/<sha256>/`. Use a local filesystem supporting hard links and atomic moves. Before each request, including retries, the CLI tests writing and linking a temporary file in the recording directory. Storage failures after a request starts can still prevent recording.
 
 The CLI tries at most three times per report. A persistent coverage failure saves the last partial output and reports failure. A refusal, truncation or unusable draft produces a flagged result. A transport or authentication failure leaves the previous report in place. A batch continues, lists failed IDs and exits nonzero if any failed. Check that status before using the results.
 

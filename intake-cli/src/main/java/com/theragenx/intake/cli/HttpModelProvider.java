@@ -87,6 +87,7 @@ abstract class HttpModelProvider implements ModelProvider {
         for (int i = 0; i < 3; i++) {
             // Conservatively reserve one input token per UTF-8 byte plus the maximum completion.
             reserve((long) bytes.length + limits.outputTokens());
+            recordings.checkWritable(source);
             Response response;
             try {
                 response = post(client, key).contentType(MediaType.APPLICATION_JSON).body(bytes)

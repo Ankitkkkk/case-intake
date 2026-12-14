@@ -144,6 +144,30 @@ class ClaudeProviderTest {
         server.verify();
     }
 
+    @Test void refusesTransportWhenTheRecordingDirectoryCannotBeCreated() throws Exception {
+        var obstruction = Files.writeString(fixtures.resolve("extract"), "keep me");
+        // The mock server has no expected requests. Even one outgoing attempt fails this test.
+        assertThrows(IOException.class, () -> provider(30,100000,100000).stage(SOURCE,catalog()));
+        assertEquals("keep me", Files.readString(obstruction));
+        server.verify();
+    }
+
+    @Test void rechecksRecordingStorageBeforeRetrying() throws Exception {
+        server.expect(r -> {}).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        var provider = new ClaudeProvider(client.build(), "stub-model", KEY, fixtures,
+                HttpModelProvider.DEFAULT_LIMITS, "medium", delay -> {
+                    try {
+                        Files.move(fixtures.resolve("extract"), fixtures.resolve("saved"));
+                        Files.createFile(fixtures.resolve("extract"));
+                    } catch (IOException failure) {
+                        throw new UncheckedIOException(failure);
+                    }
+                }, () -> 0L);
+        assertThrows(IOException.class, () -> provider.stage(SOURCE, catalog()));
+        assertEquals(1, records().size());
+        server.verify();
+    }
+
     @Test void badKeyAndDailyBudgetFailBeforeTransport() {
         assertThrows(IllegalArgumentException.class, () -> ClaudeProvider.create("http://localhost","model"," ",fixtures));
         assertThrows(IOException.class, () -> provider(30,100000,1).extract(SOURCE,catalog()));

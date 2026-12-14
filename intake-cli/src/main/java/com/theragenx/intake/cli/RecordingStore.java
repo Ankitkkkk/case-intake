@@ -36,10 +36,29 @@ final class RecordingStore {
         } catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
     }
 
+    private Path directory(String id, String digest) throws IOException {
+        return Files.createDirectories(root.resolve("extract").resolve(id).resolve(digest));
+    }
+
+    void checkWritable(SourceDocument source) throws IOException {
+        // Exercise the same write and hard-link operations as publish, in the actual target directory.
+        var dir = directory(source.id(), digest(source.text().orElseThrow()));
+        Path probe = Files.createTempFile(dir, ".probe-", ".tmp");
+        try {
+            Files.writeString(probe, "test");
+            Path link = Files.createLink(probe.resolveSibling(probe.getFileName() + ".link"), probe);
+            Files.delete(link);
+        } catch (UnsupportedOperationException unsupported) {
+            throw new IOException("Recording storage must support hard links", unsupported);
+        } finally {
+            Files.deleteIfExists(probe);
+        }
+    }
+
     Path append(SourceDocument src, String model, String request, Integer status, String response) throws IOException {
         String id = src.id();
         String digest = digest(src.text().orElseThrow());
-        Path dir = Files.createDirectories(root.resolve("extract").resolve(id).resolve(digest));
+        Path dir = directory(id, digest);
         var record = ExtractionRequest.JSON.createObjectNode().put("operation","extract")
                 .put("source_id",id).put("source_digest",digest).put("provider",protocol.id)
                 .put("model",redact(model)).put("request",redact(request));
