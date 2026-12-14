@@ -36,3 +36,28 @@ test('a scan without text or cases has a specific explanation', () => {
   assert.match(html, /no text layer/)
   assert.match(html, /No cases were extracted/)
 })
+
+test('field focus highlights every supporting span and marks risky statuses by name', () => {
+  const fields = {
+    added: { status: 'extracted', confidence: 'medium', value: ['red', 'blue'], provenance: [
+      { start: 2, end: 5, quote: 'red' }, { start: 7, end: 11, quote: 'blue' }
+    ] },
+    missing: { status: 'unknown' },
+    conflict: { status: 'conflict', note: 'A or B' }
+  }
+  const document = { id: 'q', title: 'Sample', text: '🧪 red, blue', extraction: { catalog_version: 'old', cases: [{ fields }] } }
+  const expanded = { ...catalog, fields: [...catalog.fields,
+    {id:'missing',type:'number'}, {id:'conflict',type:'coded'}] }
+  const html = renderToStaticMarkup(createElement(Report, { document, catalog: expanded }))
+  for (const text of ['red','blue']) assert.match(html, new RegExp('<mark[^>]*>' + text + '</mark>'))
+  for (const text of ['Unknown','Conflict','At risk','./replay.sh','Additional details']) assert.ok(html.includes(text))
+  fields.added.provenance[0].quote = 'wrong'
+  const invalid = renderToStaticMarkup(createElement(Report, { document, catalog: expanded }))
+  assert.match(invalid, /Evidence does not match/)
+  assert.match(invalid, /🧪 red, blue/)
+})
+
+test('a report without an adverse event explains its empty case list', () => {
+  const document = { id: 'z', title: 'Other', text: 'Unopened', extraction: { catalog_version:'next', flags:['no_adverse_event'], cases:[] } }
+  assert.match(renderToStaticMarkup(createElement(Report, { document, catalog })), /No adverse event/)
+})

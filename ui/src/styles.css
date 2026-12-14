@@ -52,13 +52,6 @@ small { font-size: 13px; color: var(--muted); display: block; font-weight: 400 }
 .row b { color: var(--accent); background: #e1f6ef; padding: 4px 9px; border-radius: 5px; font-size: 14px }
 .row span:nth-last-child(2) { color: var(--muted); font-size: 14px; font-weight: 400 }
 .row span:last-child { font-size: 22px; color: var(--accent) }
-.report { grid-template-columns: 1fr 1fr }
-.report p { margin: 16px 0 }
-pre { font: 17px/1.65 Georgia, "Liberation Serif", serif; white-space: pre-wrap; overflow-wrap: anywhere }
-dl div { display: grid; grid-template-columns: 2fr 3fr; gap: 14px; padding-block: 12px; font-size: 15px }
-dt { color: var(--muted) }
-dd { font-weight: 600 }
-.flag { color: #774207; font-size: 14px }
 @media (max-width: 800px) {
   .columns { grid-template-columns: 1fr; gap: 16px }
   .panel { padding: 18px 18px 8px }
@@ -67,4 +60,75 @@ dd { font-weight: 600 }
   .row { gap: 10px; font-size: 14px }
   .heading.page { margin-bottom: 18px; flex-wrap: wrap }
   button { padding: 7px 10px }
+}
+
+/* The report and its field list keep independent reading positions. */
+header .wrap { height: 58px; max-width: 1540px; padding-inline: 3vw }
+header svg:first-child { max-height: 29px }
+.desk { max-width: 1540px; height: calc(100dvh - 58px); padding: 16px 3vw 24px; display: flex; flex-direction: column }
+.document-nav, .case-heading, .pane-title, .filters, .flags { display: flex; align-items: center; gap: 12px }
+.document-nav select, .case-heading select { min-width: 0; max-width: min(60%, 550px); text-overflow: ellipsis }
+.document-nav button { white-space: nowrap }
+.case-heading { justify-content: space-between; margin: 15px 0 18px }
+.case-heading h1 { font-size: clamp(20px, 2vw, 27px); letter-spacing: -.025em; overflow-wrap: anywhere }
+.case-heading select { flex-shrink: 0; max-width: 40% }
+.case-heading strong { color: var(--accent); font-size: 14px; max-width: 38%; overflow-wrap: anywhere }
+.flags { flex-wrap: wrap; margin: -6px 0 10px; font-size: 13px; color: var(--muted) }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; min-height: 0; flex: 1 }
+.workspace > section { display: flex; flex-direction: column; border: 1px solid #cbdcdd; border-radius: 12px; overflow: hidden; background: white }
+.pane-title { justify-content: space-between; min-height: 60px; padding: 10px 20px; border-bottom: 1px solid var(--line) }
+.pane-title h2 { font-size: 18px }
+.pane-title > span { color: var(--muted); font-size: 14px }
+.source-text, .field-scroll { overflow-y: auto; min-height: 0; scrollbar-color: #adc5c5 transparent; scrollbar-width: thin; overscroll-behavior: contain }
+.source-text { margin: 0; padding: clamp(18px, 2.4vw, 44px); font: 17px/1.7 Georgia, "Liberation Serif", serif; background: #fffefa; color: #233739; white-space: pre-wrap; overflow-wrap: anywhere; flex: 1 }
+.source-text:focus-visible { outline-offset: -4px }
+mark { color: inherit; background: transparent; border-bottom: 2px solid #9dd9ce }
+mark.active { background: #ffe18b; border-color: #bb770a; color: #3d2c00; border-radius: 2px }
+.filters { gap: 2px; background: #edf3f3; padding: 3px; border-radius: 8px }
+.filters button { padding: 5px 12px; border: none; background: transparent; font-size: 13px; max-width: none; color: #486466; border-radius: 6px; white-space: nowrap }
+.filters button[aria-pressed=true] { background: #14675e; color: white }
+.field-group h3 { position: sticky; top: 0; z-index: 1; font-size: 14px; letter-spacing: 0; margin: 0; padding: 8px 20px; background: #e8f1f1; color: #34545a }
+.field { border-bottom: 1px solid #e0eaea; scroll-margin-top: 40px }
+.field.selected { background: #effaf6; box-shadow: inset 4px 0 #128673 }
+.field-button { padding: 13px 20px; width: 100%; max-width: none; border: 0; border-radius: 0; background: transparent;
+  color: inherit; text-align: left; font-weight: 400; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 12px; overflow-wrap: anywhere }
+.field-button:focus-visible { outline-offset: -3px }
+.field-button > span:first-child { color: #3c575d }
+.field-button strong { font-size: 15px; line-height: 1.35 }
+.badge { font-size: 12px; font-weight: 600; color: #52606e; background: #edf0f4; padding: 3px 8px; border-radius: 5px }
+.badge::first-letter { text-transform: uppercase }
+.badge.high { color: #15654d; background: #daf1e7 }
+.badge.medium { color: #865000; background: #fff1cd }
+.badge.low { color: #9b4213; background: #ffead8 }
+.badge.conflict { color: #a32649; background: #ffe4ec }
+.field-info { padding: 0 20px 14px; font-size: 14px; overflow-wrap: anywhere }
+.field-info p { margin: 0 0 10px }
+.field-info details { border: none }
+.field-info summary { width: fit-content; font-size: 13px; padding: 10px 0 0; color: var(--accent) }
+.field-info summary::after { margin-left: 10px; width: 5px; height: 5px }
+.field-info details p { margin: 7px 0 0 }
+.field-info input:not([type=checkbox]), .field-info select, .field-info textarea, .options {
+  font: inherit; color: #163b40; border: 1px solid #b6d1cd; background: white; width: 100%; max-width: none;
+  border-radius: 6px; padding: 8px 10px; opacity: 1; display: block; margin: 0 }
+.field-info textarea { resize: vertical }
+.options { min-width: 0 }
+.options label { display: block }
+.notice { padding: 36px; text-align: center; color: var(--muted) }
+.notice h3 { margin: 0 0 12px; color: #26464b }
+.warning, .field-info .warning { color: #804100; background: #fff1cf; padding: 8px 14px; border-radius: 6px; font-size: 14px; margin-bottom: 10px }
+@media (max-width: 900px) {
+  .workspace { gap: 12px; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr) }
+  .field-button { grid-template-columns: 1fr auto; gap: 4px 10px; padding: 10px 14px }
+  .field-button strong { grid-area: 2/1/3/-1 }
+  .pane-title { padding: 8px 12px; min-height: 48px; flex-wrap: wrap; gap: 6px }
+  .pane-title h2 { font-size: 16px }
+}
+@media (max-width: 720px) {
+  .desk { padding: 10px; height: auto; min-height: calc(100dvh - 58px) }
+  .case-heading { flex-wrap: wrap; margin-block: 10px; gap: 6px }
+  .case-heading select, .case-heading strong { max-width: 100% }
+  .document-nav select { flex: 1; max-width: none }
+  .workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: 32dvh 53dvh }
+  .source-text { font-size: 16px; padding: 14px }
+  .filters button { padding: 5px 8px }
 }

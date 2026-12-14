@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { EmptyTray, FieldCatalog, Report, type Catalog, type Detail, type Summary } from './review.js'
+import { EmptyTray, FieldCatalog, Report } from './review.js'
+import type { Catalog, Detail, Summary } from './model.js'
 import './styles.css'
 
 async function read<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -9,9 +10,24 @@ async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   return response.json()
 }
 
+function route() {
+  if (!location.hash.startsWith('#report/')) return undefined
+  try { return decodeURIComponent(location.hash.slice(8)) || undefined }
+  catch { return undefined }
+}
+
+function navigate(id?: string) {
+  location.hash = id ? 'report/' + encodeURIComponent(id) : ''
+}
+
 function App() {
   const [data, setData] = useState<{ catalog: Catalog, documents: Summary[] }>()
-  const [id, setId] = useState<string>()
+  const [id, setId] = useState(route)
+  useEffect(() => {
+    const changed = () => setId(route())
+    window.addEventListener('hashchange', changed)
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
   const [detail, setDetail] = useState<Detail>()
   const [error, setError] = useState(false)
   const [revision, refresh] = useState(0)
@@ -21,13 +37,13 @@ function App() {
     setError(false)
     setDetail(undefined)
     async function load() {
-      if (id) {
-        const result = await read<Detail>('documents/' + encodeURIComponent(id), signal)
-        if (!signal.aborted) setDetail(result)
-      } else {
-        setData(undefined)
-        const [catalog, documents] = await Promise.all([read<Catalog>('catalog', signal), read<Summary[]>('documents', signal)])
-        if (!signal.aborted) setData({ catalog, documents })
+      const [catalog, documents, report] = await Promise.all([
+        read<Catalog>('catalog', signal), read<Summary[]>('documents', signal),
+        id ? read<Detail>('documents/' + encodeURIComponent(id), signal) : undefined
+      ])
+      if (!signal.aborted) {
+        setData({ catalog, documents })
+        setDetail(report)
       }
     }
     load().catch(() => { if (!signal.aborted) setError(true) })
@@ -47,12 +63,17 @@ function App() {
         <rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/>
       </svg>Read only</span>
     </div></header>
-    <main className="wrap">
-      {id && <button onClick={() => setId(undefined)}>← All documents</button>}
+    <main className={id ? "desk wrap" : "wrap"}>
+      {id && <nav className="document-nav" aria-label="Reports">
+        <button onClick={() => navigate()}>← Reports</button>
+        <select aria-label="Document" value={id} onChange={e => navigate(e.target.value)}>
+          {data?.documents.map(d => <option key={d.id} value={d.id}>{d.id} · {d.title}</option>)}
+        </select>
+      </nav>}
       {error ? <section role="alert"><p>Couldn’t load the review data. Check that the server is running.</p>
         <button onClick={reload}>Try again</button></section>
-      : !data || (id && !detail) ? <p role="status">Loading…</p>
-      : id && detail ? <Report document={detail} catalog={data.catalog} />
+      : !data || (id && detail?.id !== id) ? <p role="status">Loading…</p>
+      : id && detail ? <Report key={id} document={detail} catalog={data.catalog} />
       : <>
         <div className="heading page"><h1>Document review</h1>
           <button onClick={reload}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -63,7 +84,7 @@ function App() {
           <section className="panel">
             <div className="heading"><h2>Reports</h2><span>{data.documents.length} total</span></div>
             {data.documents.length === 0 ? <EmptyTray/> : data.documents.map(d =>
-              <button className="row" key={d.id} onClick={() => setId(d.id)}>
+              <button className="row" key={d.id} onClick={() => navigate(d.id)}>
                 <b>{d.id}</b><span>{d.title}{d.flags.map(f => <small key={f}>{f.replaceAll('_', ' ')}</small>)}</span>
                 <span>{d.caseCount} {d.caseCount === 1 ? 'case' : 'cases'}</span>
                 <span aria-hidden="true">›</span>

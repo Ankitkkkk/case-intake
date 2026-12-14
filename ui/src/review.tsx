@@ -1,40 +1,14 @@
-import { useState } from 'react'
-
-interface Field {
-  id: string
-  label?: string
-  section?: string
-  type: string
-  guidance?: string
-  options?: { code: string, label?: string }[]
-}
-export interface Catalog {
-  catalog_version: string
-  sections?: { id: string, label: string }[]
-  fields: Field[]
-}
-export interface Summary { id: string, title: string, caseCount: number, flags: string[] }
-interface FieldResult { status: string, value?: string | number | string[], confidence?: string, note?: string }
-export interface Detail {
-  id: string
-  title: string
-  text: string | null
-  extraction: {
-    catalog_version: string
-    flags?: string[]
-    cases: { label?: string, fields: Record<string, FieldResult> }[]
-  }
-}
+import { useMemo, useState } from 'react'
+import { atRisk, display, sectionsOf, type Catalog, type Detail, type Patient } from './model.js'
+import { Source, evidenceFor } from './source.js'
+import { FieldControl, inputValue } from './controls.js'
 
 export function FieldCatalog({ catalog }: { catalog: Catalog }) {
-  const sections = catalog.sections ?? []
-  const groups = sections.map(s => ({ label: s.label, fields: catalog.fields.filter(f => f.section === s.id) }))
-  const other = catalog.fields.filter(f => !sections.some(s => s.id === f.section))
-  if (other.length) groups.push({ label: 'Other fields', fields: other })
+  const groups = sectionsOf(catalog)
   return <aside className="panel">
     <div className="heading"><h2>Field catalog</h2><span>v{catalog.catalog_version}</span></div>
     <p>{catalog.fields.length} fields. Select a section to see its definitions.</p>
-    {groups.map(({ label, fields }) => <details key={label}>
+    {groups.map(({ id, label, fields }) => <details key={id}>
       <summary>{label}<span>{fields.length}</span></summary>
       {fields.map(f => <div className="definition" key={f.id}>
         <strong>{f.label ?? f.id}</strong><small>{f.type.replaceAll('_', ' ')}</small>
@@ -62,39 +36,97 @@ export function EmptyTray() {
   </div>
 }
 
-export function Report({ document, catalog }: { document: Detail, catalog: Catalog }) {
-  const { cases, flags, catalog_version } = document.extraction
+interface ReviewProps { document: Detail, catalog: Catalog }
+
+export function Report({ document, catalog }: ReviewProps) {
+  const { cases, flags = [], catalog_version } = document.extraction
   const [index, setIndex] = useState(0)
-  const selected = cases[index]
+  const patient = cases[index]
   return <>
-    <h1>{document.title}</h1>
-    <div className="columns report">
-      <section className="panel">
-        <div className="heading"><h2>Source document</h2><span>{document.id}</span></div>
-        {document.text === null ? <p>This PDF has no text layer.</p> : <pre>{document.text}</pre>}
-      </section>
-      <section className="panel">
-        <div className="heading"><h2>Extraction</h2>
-          {cases.length > 1 && <select aria-label="Case" value={index} onChange={e => setIndex(Number(e.target.value))}>
-            {cases.map((c, i) => <option key={i} value={i}>{c.label || 'Case ' + (i + 1)}</option>)}
-          </select>}
-        </div>
-        {flags?.map(flag => <p className="flag" key={flag}>{flag.replaceAll('_', ' ')}</p>)}
-        {!selected ? <p>No cases were extracted from this report.</p>
-          : catalog_version !== catalog.catalog_version ? <p>Reload with the catalog that matches this extraction.</p>
-          : <dl>{catalog.fields.map(field => {
-            const result = selected.fields[field.id]
-            const value = result?.value
-            const display = Array.isArray(value) ? value.join(', ') || 'None' : value
-            return <div key={field.id}>
-              <dt>{field.label ?? field.id}</dt>
-              <dd>{display ?? result?.status ?? 'Unavailable'}
-                {result?.confidence && <small>{result.confidence} confidence</small>}
-                {result?.note && <small>{result.note}</small>}
-              </dd>
-            </div>
-          })}</dl>}
-      </section>
+    <div className="case-heading">
+      <h1>{document.title}</h1>
+      {cases.length > 1 && <select aria-label="Case" value={index} onChange={e => setIndex(Number(e.target.value))}>
+        {cases.map((c, i) => <option key={i} value={i}>Case {i + 1}{c.label && ' · ' + c.label}</option>)}
+      </select>}
+      {cases.length === 1 && <strong>{patient?.label || '1 case'}</strong>}
     </div>
+    {catalog_version !== catalog.catalog_version && <p role="alert" className="warning">
+      These values use catalog {catalog_version}. Run <code>./replay.sh</code> with this catalog, then refresh.
+    </p>}
+    {patient && flags.length > 0 && <div className="flags">{flags.map(f => <span key={f}>{f.replaceAll('_',' ')}</span>)}</div>}
+    <ReviewDesk key={index} document={document} catalog={catalog} patient={patient}/>
   </>
+}
+
+function NoCase({ flags }: { flags: string[] }) {
+  const title = flags.includes('processing_failure') ? 'Extraction failed'
+    : flags.includes('unsupported_format') ? 'Unsupported document'
+    : flags.includes('no_adverse_event') ? 'No adverse event' : 'No qualifying case'
+  return <div className="notice">
+    <h3>{title}</h3>
+    <p>No cases were extracted from this report.</p>
+    {flags.filter(f => f.startsWith('missing_')).map(f => <small key={f}>{f.replaceAll('_',' ')}</small>)}
+  </div>
+}
+
+function ReviewDesk({ document, catalog, patient }: ReviewProps & { patient?: Patient }) {
+  const [riskOnly, setRiskOnly] = useState(false)
+  const [focus, setFocus] = useState<string>()
+  const evidence = useMemo(() => evidenceFor(document.text, patient), [document.text, patient])
+  const groups = sectionsOf(catalog)
+  const fields = groups.flatMap(g => g.fields)
+  const risky = fields.filter(f => atRisk(patient?.fields[f.id]) || evidence.invalid.has(f.id))
+  const visible = riskOnly ? risky : fields
+  const selected = visible.find(f => f.id === focus) ?? visible[0]
+  const spans = selected && patient?.fields[selected.id]?.provenance
+  return <div className="workspace">
+    <section className="paper">
+      <div className="pane-title">
+        <h2>Source document</h2>
+        <span>{selected && spans?.length && !evidence.invalid.has(selected.id)
+          ? spans.length + (spans.length === 1 ? ' quote' : ' quotes') : document.id}</span>
+      </div>
+      <Source text={document.text} selected={selected?.id} evidence={evidence}/>
+    </section>
+    <section className="fields">
+      <div className="pane-title">
+        <h2>Case fields</h2>
+        {patient && <div className="filters" role="group" aria-label="Field filter">
+          <button aria-pressed={!riskOnly} onClick={() => setRiskOnly(false)}>All {fields.length}</button>
+          <button aria-pressed={riskOnly} onClick={() => setRiskOnly(true)}>At risk {risky.length}</button>
+        </div>}
+      </div>
+      {!patient ? <NoCase flags={document.extraction.flags ?? []}/> :
+        <div className="field-scroll" key={String(riskOnly)}>
+          {!visible.length && <div className="notice">No fields at risk for this patient.</div>}
+          {groups.map(group => {
+            const shown = group.fields.filter(field => visible.includes(field))
+            if (!shown.length) return null
+            return <section className="field-group" key={group.id}>
+              <h3>{group.label}</h3>
+              {shown.map(field => {
+                const result = patient.fields[field.id]
+                const open = field === selected
+                const status = result?.status ?? 'unknown'
+                const badge = status === 'extracted' ? result?.confidence ?? 'unrated' : status
+                return <div className={'field' + (open ? ' selected' : '')} key={field.id}>
+                  <button className="field-button" aria-expanded={open} onClick={() => setFocus(field.id)}>
+                    <span>{field.label ?? field.id}</span>
+                    <strong>{display(field, result?.value)}</strong>
+                    <span className={'badge ' + badge}>{status === 'extracted' ? badge + ' confidence' :
+                      status === 'conflict' ? 'Conflict' : 'Unknown'}</span>
+                  </button>
+                  {open && <div className="field-info">
+                    {evidence.invalid.has(field.id) && <p role="alert" className="warning">Evidence does not match the source.</p>}
+                    {result?.note && <p>{result.note}</p>}
+                    <FieldControl field={field} value={inputValue(field, result?.value)}/>
+                    {field.guidance && <details><summary>Field guidance</summary><p>{field.guidance}</p></details>}
+                  </div>}
+                </div>
+              })}
+            </section>
+          })}
+        </div>}
+    </section>
+  </div>
 }
