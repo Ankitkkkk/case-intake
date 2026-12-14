@@ -53,7 +53,7 @@ export function Source({ text, evidence, selected, onChoose, labels }: Props) {
       parent.scrollTop += mark.getBoundingClientRect().top - parent.getBoundingClientRect().top - parent.clientHeight / 3
     }
   }, [selected, text])
-  if (text === null) return <div className="notice">This PDF has no text layer.</div>
+  if (text === null) return <div className="notice">This document has no text layer.</div>
   return <>
     {choices && <div className="chooser" role="group" aria-label="Shared quote">
       <strong>Shared quote</strong>

@@ -79,7 +79,9 @@ function NoCase({ flags }: { flags: string[] }) {
   return <div className="notice">
     <h3>{title}</h3>
     <p>No cases were extracted from this report.</p>
-    {flags.includes('unsupported_format') && !flags.includes('processing_failure') &&
+    {flags.includes('unreadable_text') ?
+      <p>Check the text file’s permissions and UTF-8 encoding, then process it again.</p> :
+      flags.includes('unsupported_format') && !flags.includes('processing_failure') &&
       <p>Open the original PDF in the documents folder for manual review.</p>}
     {flags.filter(f => f.startsWith('missing_')).map(f => <small key={f}>{f.replaceAll('_',' ')}</small>)}
   </div>

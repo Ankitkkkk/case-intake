@@ -57,7 +57,7 @@ INTAKE_FIXTURES=.reviews/live/fixtures \
   --out=.reviews/live/out
 ```
 
-For a single report replace `--batch` with `--id=D01`. Only batch and replay rebuild the duplicate index. For another input directory, change `--documents`. The CLI walks subdirectories in document ID order, using the filename stem as ID. A `.txt` file takes precedence over its sibling PDF. A PDF alone gets `unsupported_format` and no cases without a request.
+For a single report replace `--batch` with `--id=D01`. Only batch and replay rebuild the duplicate index. For another input directory, change `--documents`. The CLI walks subdirectories in document ID order, using the filename stem as ID. A `.txt` file takes precedence over its sibling PDF. A PDF alone or an unreadable text file gets `unsupported_format` and no cases without a request. The additional `unreadable_text` flag means you should check file permissions and UTF-8 encoding.
 
 The default paths are `documents/`, `catalog/field_catalog.json`, `fixtures/` and `out/`. `INTAKE_FIXTURES` changes the recording directory for live runs and replay. To replay the isolated example, use the packaged CLI.
 

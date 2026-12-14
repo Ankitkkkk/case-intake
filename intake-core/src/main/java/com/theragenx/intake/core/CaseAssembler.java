@@ -26,6 +26,7 @@ public final class CaseAssembler {
         var cases = result.putArray("cases");
         if (source.text().isEmpty()) {
             flags.add("unsupported_format");
+            if (source.unreadableText()) flags.add("unreadable_text");
             return result;
         }
         var observations = new LinkedHashSet<String>();

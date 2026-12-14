@@ -10,7 +10,11 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.TreeMap;
 
-public record SourceDocument(String id, Optional<String> text) {
+public record SourceDocument(String id, Optional<String> text, boolean unreadableText) {
+    public SourceDocument(String id, Optional<String> text) {
+        this(id, text, false);
+    }
+
     public static List<SourceDocument> discover(Path root) throws IOException {
         var documents = new ArrayList<SourceDocument>();
         for (var input : inputs(root)) documents.add(input.read());
@@ -39,10 +43,6 @@ public record SourceDocument(String id, Optional<String> text) {
     }
 
     public record Input(String id, List<Path> files) {
-        public boolean hasText() {
-            return files.stream().anyMatch(SourceDocument::isText);
-        }
-
         public SourceDocument read() throws IOException {
             Path first = files.getFirst();
             if (files.size() > 2 || (files.size() == 2 &&
@@ -50,17 +50,16 @@ public record SourceDocument(String id, Optional<String> text) {
                             isText(first) == isText(files.getLast())))) {
                 throw new IOException("Ambiguous source document " + id + ": " + files);
             }
-            Optional<String> text = Optional.empty();
             for (Path file : files) {
                 if (isText(file)) {
                     try {
-                        text = Optional.of(Files.readString(file));
+                        return new SourceDocument(id, Optional.of(Files.readString(file)));
                     } catch (IOException e) {
-                        throw new IOException("Failed to read " + file, e);
+                        return new SourceDocument(id, Optional.empty(), true);
                     }
                 }
             }
-            return new SourceDocument(id, text);
+            return new SourceDocument(id, Optional.empty());
         }
     }
 

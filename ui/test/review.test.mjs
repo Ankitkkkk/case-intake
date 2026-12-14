@@ -37,6 +37,14 @@ test('a scan without text or cases has a specific explanation', () => {
   assert.match(html, /No cases were extracted/)
 })
 
+test('an unreadable text file explains how to recover without suggesting a PDF', () => {
+  const document = { id: 'bad', title: 'Bad text', text: null,
+    extraction: { catalog_version: 'next', flags: ['unsupported_format', 'unreadable_text'], cases: [] } }
+  const html = renderToStaticMarkup(createElement(Report, { document, catalog }))
+  assert.match(html, /UTF-8/)
+  assert.doesNotMatch(html, /PDF/)
+})
+
 test('field focus highlights every supporting span and marks risky statuses by name', () => {
   const fields = {
     added: { status: 'extracted', confidence: 'medium', value: ['red', 'blue'], provenance: [

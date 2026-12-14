@@ -53,8 +53,7 @@ final class TrialCommand {
         }
 
         String modelId = args.containsOption("model") ? option(args, "model", null) : null;
-        ModelProvider provider = live && inputs.stream().anyMatch(SourceDocument.Input::hasText)
-                ? liveProvider.apply(modelId) : null;
+        ModelProvider provider = null;
         var failures = new ArrayList<String>();
         var published = new ArrayList<JsonNode>();
         for (var input : inputs) {
@@ -64,6 +63,7 @@ final class TrialCommand {
                 String model = null;
                 if (source.text().isPresent()) {
                     if (live) {
+                        if (provider == null) provider = liveProvider.apply(modelId);
                         recorded = provider.stage(source, catalog);
                         model = provider.modelId();
                     } else {

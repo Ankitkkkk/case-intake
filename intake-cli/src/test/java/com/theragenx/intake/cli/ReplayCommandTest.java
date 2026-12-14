@@ -142,6 +142,16 @@ class ReplayCommandTest {
         expectIntactOutput();
     }
 
+    @Test void unreadableTextReplaysWithoutARecordingAndOtherReportsStillRun() throws IOException {
+        Files.write(inputs.resolve("broken.txt"), new byte[]{(byte) 0xff});
+        Files.writeString(out.resolve("broken.json"), PREVIOUS.replace("previous", "broken"));
+        assertEquals(1, replay().path("cases").size());
+        var result = JSON.readTree(out.resolve("broken.json").toFile());
+        assertTrue(result.path("cases").isEmpty());
+        assertEquals("unsupported_format", result.at("/flags/0").textValue());
+        assertEquals("unreadable_text", result.at("/flags/1").textValue());
+    }
+
     @Test void changedSourceCannotReuseTheRecording() throws IOException {
         Files.writeString(inputs.resolve("demo.txt"), "changed text");
         expectIntactOutput();

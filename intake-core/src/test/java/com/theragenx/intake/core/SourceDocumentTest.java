@@ -36,12 +36,12 @@ class SourceDocumentTest {
     }
 
     @Test
-    void readFailureIdentifiesSource() throws IOException {
+    void unreadableTextKeepsItsIdWithoutExposingPartialText() throws IOException {
         var file = root.resolve("invalid.txt");
         Files.write(file, new byte[] {(byte) 0xff});
-        var failure = assertThrows(IOException.class, () -> SourceDocument.discover(root));
-        assertTrue(failure.getMessage().contains(file.toString()));
-        assertInstanceOf(IOException.class, failure.getCause());
+        var document = SourceDocument.discover(root).getFirst();
+        assertEquals("invalid", document.id());
+        assertTrue(document.text().isEmpty());
     }
 
     @Test

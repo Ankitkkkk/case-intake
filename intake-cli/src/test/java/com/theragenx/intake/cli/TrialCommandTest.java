@@ -72,14 +72,27 @@ class TrialCommandTest {
                 () -> command.run(options(null, "--batch", "--live", "--model=fake")));
         assertEquals(java.util.List.of("fake"), opened);
         assertEquals(java.util.List.of("a", "c", "d", "z"), processed);
-        assertTrue(failure.getMessage().contains("b, c, d"));
+        assertEquals("Failed documents: c, d", failure.getMessage());
         Path output = root.resolve("output");
         assertFalse(Files.exists(output.resolve("c.json")));
-        for (var id : java.util.List.of("d", "scan")) {
+        for (var id : java.util.List.of("b", "d", "scan")) {
             var result = json.readTree(output.resolve(id + ".json").toFile());
             assertEquals("unsupported_format", result.at("/flags/0").textValue());
         }
         assertFalse(json.readTree(output.resolve("z.json").toFile()).has("model"));
+    }
+
+    @Test void unreadableTextReplacesStaleCasesWithoutCredentials() throws Exception {
+        Files.write(root.resolve("bad.txt"), new byte[]{(byte) 0xff});
+        var target = Files.createDirectory(root.resolve("output")).resolve("bad.json");
+        String previous = Files.readString(Path.of("../schema/EXAMPLE-output-D01.json")).replace("D01", "bad");
+        Files.writeString(target, previous);
+        new TrialCommand(model -> { throw new AssertionError("Live provider requested"); })
+                .run(options("bad", "--live"));
+        var result = json.readTree(target.toFile());
+        assertEquals("unsupported_format", result.at("/flags/0").asText());
+        assertEquals("unreadable_text", result.at("/flags/1").asText());
+        assertTrue(result.path("cases").isEmpty());
     }
 
     @Test void batchOfScansDoesNotNeedCredentials() throws Exception {
