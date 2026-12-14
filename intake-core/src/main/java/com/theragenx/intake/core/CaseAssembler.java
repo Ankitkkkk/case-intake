@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,10 +35,16 @@ public final class CaseAssembler {
             Catalog.require(draft != null && draft.path("cases").isArray(), "Missing cases array");
             if (draft.path("cases").isEmpty()) observations.add("no_case_reported");
             var candidates = draft.get("cases");
+            var seen = new HashSet<JsonNode>();
             boolean hasPatient = candidates.valueStream().anyMatch(candidate -> ELEMENTS.stream()
                     .allMatch(key -> BooleanNode.TRUE.equals(candidate.path("elements").path(key).path("present"))));
             for (int i = 0; i < candidates.size(); i++) {
                 var candidate = candidates.get(i);
+                // Compare the full draft. Catalog projection can hide differences between patients.
+                if (!seen.add(candidate)) {
+                    observations.add("duplicate_candidate_dropped");
+                    continue;
+                }
                 caseDescription = "Case " + i + " (" + candidate.path("label").asText("unlabeled") + "): ";
                 Catalog.require(candidate.path("fields").isArray() && candidate.path("elements").isObject()
                         && candidate.path("label").isTextual(), "Malformed candidate");

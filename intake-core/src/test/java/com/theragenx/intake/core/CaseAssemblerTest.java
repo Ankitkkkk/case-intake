@@ -42,6 +42,28 @@ class CaseAssemblerTest {
         return CaseAssembler.assemble(source,catalog,draft,"test/model");
     }
 
+    @Test void dropsOnlyExactRepeatedCandidatesBeforeCountingPatients() {
+        addExtracted("event_terms", List.of("rash"), "rash");
+        var candidates = (ArrayNode) draft.get("cases");
+        candidates.add(candidate.deepCopy());
+        var single = project();
+        assertEquals(1, single.path("cases").size());
+        assertEquals(List.of("duplicate_candidate_dropped"),
+                single.path("flags").valueStream().map(JsonNode::asText).toList());
+
+        var differentElement = candidate.deepCopy();
+        ((ObjectNode) differentElement.at("/elements/event")).put("quote", "rash");
+        candidates.add(differentElement);
+        var differentField = candidate.deepCopy();
+        ((ArrayNode) differentField.at("/fields/0/values")).set(0, JSON.getNodeFactory().textNode("itching"));
+        ((ObjectNode) differentField.at("/fields/0/evidence/0")).put("quote", "itching");
+        candidates.add(differentField);
+        var distinct = project();
+        assertEquals(3, distinct.path("cases").size());
+        assertEquals(2, distinct.at("/cases/2/case_index").intValue());
+        assertTrue(distinct.path("flags").toString().contains("multiple_patients"));
+    }
+
     @Test void onlyCompletelyEmptyCandidatesAreIgnoredBesideARealPatient() {
         var other = candidate.deepCopy();
         other.get("elements").forEach(e -> ((ObjectNode)e).put("present", false));
