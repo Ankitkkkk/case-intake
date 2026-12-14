@@ -84,6 +84,10 @@ final class TrialCommand {
         var result = CaseAssembler.assemble(source, catalog, draft, model);
         Path target = out.resolve(source.id() + ".json");
         OutputWriter.write(target, result, recorded == null ? null : recorded.attempt());
+        if (recorded != null && recorded.failure() != null && draft != null) {
+            throw new IllegalStateException(source.id() + ": " + recorded.failure().getMessage()
+                    + ". Partial output saved to " + target, recorded.failure());
+        }
         if (source.text().isPresent() && result.path("flags").valueStream()
                 .anyMatch(flag -> "unsupported_format".equals(flag.textValue()))) {
             throw new IllegalStateException("Unusable draft for " + source.id() + ". See flags in " + target, recorded == null ? null : recorded.failure());

@@ -42,6 +42,18 @@ class CaseAssemblerTest {
         return CaseAssembler.assemble(source,catalog,draft,"test/model");
     }
 
+    @Test void onlyCompletelyEmptyCandidatesAreIgnoredBesideARealPatient() {
+        var other = candidate.deepCopy();
+        other.get("elements").forEach(e -> ((ObjectNode)e).put("present", false));
+        ((ArrayNode) draft.get("cases")).add(other);
+        assertTrue(project().get("flags").isEmpty());
+        ((ObjectNode)other.at("/elements/patient")).put("present", true);
+        assertTrue(project().get("flags").toString().contains("missing_reporter"));
+        ((ArrayNode)draft.get("cases")).remove(0);
+        ((ObjectNode)other.at("/elements/patient")).put("present", false);
+        assertTrue(project().get("flags").toString().contains("missing_patient"));
+    }
+
     @Test void preservesOnlyResolvedScalarEvidenceAndRequiresAllListEvidence() {
         addExtracted("suspect_drug_name",List.of("drug"),"drug","missing");
         addExtracted("event_terms",List.of("rash"),"rash","missing");

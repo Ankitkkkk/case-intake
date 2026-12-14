@@ -2,6 +2,8 @@ package com.theragenx.intake.cli;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.theragenx.intake.core.CaseAssembler;
 import com.theragenx.intake.core.Catalog;
 import com.theragenx.intake.core.SourceDocument;
@@ -19,6 +21,51 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class RecordedOutputTest {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"partial", "duplicate", "exhausted"})
+    void liveCoverageAndReplay(String scenario, @TempDir Path root) throws Exception {
+        var json = new ObjectMapper();
+        var input = Path.of("src/test/resources/trial");
+        var catalogFile = Path.of("../catalog/field_catalog.json");
+        var catalog = Catalog.parse(json.readTree(catalogFile.toFile()));
+        var draft = json.readTree(input.resolve("draft.json").toFile());
+        var candidate = draft.at("/cases/0");
+        ClaudeProviderTest.fillUnknowns(candidate, catalog, 8);
+        var empty = candidate.deepCopy();
+        empty.get("elements").forEach(e -> ((ObjectNode)e).put("present", false));
+        ((ArrayNode) empty.get("fields")).removeAll();
+        ((ArrayNode) draft.get("cases")).insert(0, empty);
+        String partial = draft.toString();
+        ClaudeProviderTest.fillUnknowns(candidate, catalog, 16);
+        String complete = draft.toString();
+        ((ObjectNode)candidate.at("/fields/15")).put("field_id",candidate.at("/fields/0/field_id").asText());
+        var builder = RestClient.builder().baseUrl("http://localhost");
+        var stub = MockRestServiceServer.bindTo(builder).build();
+        boolean exhausted = "exhausted".equals(scenario);
+        int count = exhausted ? 3 : 2;
+        for (int i = 0; i < count; i++) {
+            String body = exhausted ? partial : i == 1 ? complete : "duplicate".equals(scenario) ? draft.toString() : partial;
+            stub.expect(r -> {}).andRespond(withSuccess(ClaudeProviderTest.response("end_turn",body), MediaType.APPLICATION_JSON));
+        }
+        var provider = new ClaudeProvider(builder.build(), "test-model", "dummy", root,
+                ClaudeProvider.DEFAULT_LIMITS, ClaudeProvider.DEFAULT_EFFORT, millis -> {}, () -> 0L);
+        var command = new TrialCommand(model -> provider);
+        var args = new DefaultApplicationArguments("--id=demo", "--documents=" + input, "--catalog=" + catalogFile,
+                "--out=" + root.resolve("live"), "--live", "--model=test-model");
+        if (exhausted) assertTrue(assertThrows(IllegalStateException.class, () -> command.run(args)).getMessage().contains("demo"));
+        else command.run(args);
+        stub.verify();
+        try (var paths = Files.walk(root.resolve("extract/demo"))) {
+            assertEquals("attempt-0000000" + count + ".json", Files.readString(paths.filter(p -> p.endsWith("selected")).findFirst().orElseThrow()));
+        }
+        var result = json.readTree(root.resolve("live/demo.json").toFile());
+        assertTrue(result.get("flags").isEmpty());
+        assertEquals(42, result.at("/cases/0/fields/patient_age_years/value").asInt());
+        command.run(new DefaultApplicationArguments("--replay", "--documents=" + input, "--catalog=" + catalogFile,
+                "--fixtures=" + root, "--out=" + root.resolve("replay")));
+        assertEquals(result, json.readTree(root.resolve("replay/demo.json").toFile()));
+    }
+
     @Test void selectionFollowsOutputWhenASecondResponseIsTruncated(@TempDir Path root) throws Exception {
         var json = new ObjectMapper();
         Path input = Path.of("src/test/resources/trial");
@@ -29,7 +76,9 @@ class RecordedOutputTest {
                 "--catalog=" + catalogFile, "--out=" + root, "--live", "--model=test-model");
         var builder = RestClient.builder().baseUrl("http://localhost");
         var stub = MockRestServiceServer.bindTo(builder).build();
-        String first = ClaudeProviderTest.response("end_turn", Files.readString(input.resolve("draft.json")));
+        var fullDraft = json.readTree(input.resolve("draft.json").toFile());
+        ClaudeProviderTest.fillUnknowns(fullDraft.at("/cases/0"), catalog, 16);
+        String first = ClaudeProviderTest.response("end_turn", fullDraft.toString());
         String second = ClaudeProviderTest.response("max_tokens", "{");
         stub.expect(r -> {}).andRespond(withSuccess(first, MediaType.APPLICATION_JSON));
         stub.expect(r -> {}).andRespond(withSuccess(first, MediaType.APPLICATION_JSON));

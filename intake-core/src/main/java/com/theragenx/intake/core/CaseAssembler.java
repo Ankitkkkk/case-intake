@@ -1,6 +1,7 @@
 package com.theragenx.intake.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -33,11 +34,15 @@ public final class CaseAssembler {
             Catalog.require(draft != null && draft.path("cases").isArray(), "Missing cases array");
             if (draft.path("cases").isEmpty()) observations.add("no_case_reported");
             var candidates = draft.get("cases");
+            boolean hasPatient = candidates.valueStream().anyMatch(candidate -> ELEMENTS.stream()
+                    .allMatch(key -> BooleanNode.TRUE.equals(candidate.path("elements").path(key).path("present"))));
             for (int i = 0; i < candidates.size(); i++) {
                 var candidate = candidates.get(i);
                 caseDescription = "Case " + i + " (" + candidate.path("label").asText("unlabeled") + "): ";
                 Catalog.require(candidate.path("fields").isArray() && candidate.path("elements").isObject()
                         && candidate.path("label").isTextual(), "Malformed candidate");
+                if (hasPatient && ELEMENTS.stream().allMatch(key ->
+                        BooleanNode.FALSE.equals(candidate.path("elements").path(key).path("present")))) continue;
                 var raw = indexFields(candidate.get("fields"));
                 if (!eligible(candidate.get("elements"), raw, resolver, observations)) continue;
                 var output = cases.addObject().put("case_index", cases.size() - 1)

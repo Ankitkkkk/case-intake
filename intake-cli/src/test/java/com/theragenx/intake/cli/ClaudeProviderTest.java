@@ -85,6 +85,21 @@ class ClaudeProviderTest {
         }
     }
 
+    static void fillUnknowns(JsonNode candidate, Catalog catalog, int count) {
+        var fields = (com.fasterxml.jackson.databind.node.ArrayNode) candidate.get("fields");
+        var seen = new HashSet<String>();
+        fields.forEach(f -> seen.add(f.get("field_id").asText()));
+        for (var definition : catalog.json().get("fields")) {
+            if (fields.size() >= count) break;
+            String id = definition.get("id").asText();
+            if (!seen.add(id)) continue;
+            var field = fields.addObject().put("field_id", id).put("status", "unknown")
+                    .put("basis", "none").put("confidence", "none").put("note", "");
+            field.putArray("values");
+            field.putArray("evidence");
+        }
+    }
+
     @Test void retriesAndRecordsExactExchangeAndGroundsCase() throws Exception {
         var draft = JSON.createObjectNode();
         var candidate = draft.putArray("cases").addObject().put("label","Jo");
@@ -95,6 +110,7 @@ class ClaudeProviderTest {
                 .put("basis","stated").put("confidence","high").put("note","");
         field.putArray("values").add("Jo");
         field.putArray("evidence").addObject().put("quote","Patient Jo").put("context","");
+        fillUnknowns(candidate, catalog(), 30);
         String answer = response("end_turn",draft.toString());
         var seen = new AtomicReference<String>();
         server.expect(r -> {}).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS).header("Retry-After","2").body("oops " + KEY));
@@ -223,7 +239,9 @@ class ClaudeProviderTest {
     @Test void promptDistinguishesApproximateCalendarDatesFromVaguePeriods() {
         String prompt = ExtractionRequest.body("stub", 300, "medium", SOURCE, catalog())
                 .get("system").asText().replaceAll("\\s+", " ");
-        assertTrue(prompt.contains("complete calendar date but calls it approximate"));
+        assertTrue(prompt.contains("If the report has no qualifying case, return one candidate indicating each missing element. Otherwise return only real patients, never an empty or placeholder candidate."));
+        assertTrue(prompt.contains("exactly once per candidate, even when its status is unknown"));
+        assertTrue(prompt.contains("A date with day, month and year is complete even when the report calls it approximate. Extract it with basis derived and confidence medium, never unknown. Do the same when a relative time points to one calendar day."));
         assertTrue(prompt.contains("basis derived and confidence medium"));
         assertTrue(prompt.contains("Use unknown when only a vague period is given"));
     }

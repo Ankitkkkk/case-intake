@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.*;
 import java.util.Locale;
+import java.util.HashSet;
 import java.util.function.LongSupplier;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -129,9 +130,30 @@ public final class ClaudeProvider implements ModelProvider {
                 pause(1000L << i);
                 continue;
             }
+            if (!coversCatalog(draft, catalog)) {
+                if (i == 2) return new RecordedDraft(draft, attempt,
+                        new InvalidResponseException("Incomplete catalog coverage after retries"));
+                pause(1000L << i);
+                continue;
+            }
             return new RecordedDraft(draft, attempt, null);
         }
         throw new AssertionError("Retry bound exceeded");
+    }
+
+    // Only live selection knows the requested catalog. Replay can use different definitions.
+    private static boolean coversCatalog(JsonNode draft, Catalog catalog) {
+        var expected = new HashSet<String>();
+        catalog.json().get("fields").forEach(field -> expected.add(field.get("id").textValue()));
+        for (var candidate : draft.get("cases")) {
+            if (candidate.get("elements").valueStream().anyMatch(e -> !e.get("present").booleanValue())) continue;
+            var remaining = new HashSet<>(expected);
+            for (var field : candidate.get("fields")) {
+                if (!remaining.remove(field.get("field_id").textValue())) return false;
+            }
+            if (!remaining.isEmpty()) return false;
+        }
+        return true;
     }
 
     public static JsonNode parseResponse(String body) throws IOException {
