@@ -1,0 +1,7 @@
+{
+  "document_id" : "D06",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ "missing_patient", "missing_event", "no_adverse_event" ],
+  "cases" : [ ]
+}

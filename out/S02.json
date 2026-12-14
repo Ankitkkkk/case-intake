@@ -1,0 +1,198 @@
+{
+  "document_id" : "S02",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "E.W., 81-year-old female with digoxin toxicity",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "EW",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "initials E.W.",
+          "start" : 310,
+          "end" : 323
+        } ]
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 81,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "81-year-old",
+          "start" : 282,
+          "end" : 293
+        } ]
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "female",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "female patient",
+          "start" : 294,
+          "end" : 308
+        } ]
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "digoxin",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "related to digoxin",
+          "start" : 1203,
+          "end" : 1221
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 0.25,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "0.25 mg",
+          "start" : 463,
+          "end" : 470
+        } ]
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "0.25 mg",
+          "start" : 463,
+          "end" : 470
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "orally",
+          "start" : 471,
+          "end" : 477
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2026-01-05",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "5 January 2026",
+          "start" : 495,
+          "end" : 509
+        } ]
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "digoxin toxicity", "bradycardia", "second-degree atrioventricular block", "nausea", "dizziness", "weakness" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "digoxin toxicity",
+          "start" : 259,
+          "end" : 275
+        }, {
+          "quote" : "symptomatic bradycardia",
+          "start" : 395,
+          "end" : 418
+        }, {
+          "quote" : "second-degree atrioventricular block",
+          "start" : 738,
+          "end" : 774
+        }, {
+          "quote" : "nausea",
+          "start" : 641,
+          "end" : 647
+        }, {
+          "quote" : "dizziness",
+          "start" : 649,
+          "end" : 658
+        }, {
+          "quote" : "general weakness",
+          "start" : 663,
+          "end" : 679
+        } ]
+      },
+      "event_onset_date" : {
+        "status" : "extracted",
+        "value" : "2026-02-13",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "approximately 13 February 2026",
+          "start" : 590,
+          "end" : 620
+        } ],
+        "note" : "Approximate but complete date."
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovered",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "fully recovered",
+          "start" : 1154,
+          "end" : 1169
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "extracted",
+        "value" : [ "hospitalization" ],
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "monitored on the cardiac ward for 48 hours",
+          "start" : 985,
+          "end" : 1027
+        } ],
+        "note" : "Inpatient ward stay with discharge implies hospitalization."
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "physician",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Senior Consultant Cardiologist",
+          "start" : 1350,
+          "end" : 1380
+        } ]
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-02-24",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "24 February 2026",
+          "start" : 101,
+          "end" : 117
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "DE",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Freiburg im Breisgau, Germany",
+          "start" : 70,
+          "end" : 99
+        } ]
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ "bisoprolol", "apixaban" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "bisoprolol",
+          "start" : 560,
+          "end" : 570
+        }, {
+          "quote" : "apixaban",
+          "start" : 575,
+          "end" : 583
+        } ]
+      }
+    }
+  } ]
+}

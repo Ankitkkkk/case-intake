@@ -1,0 +1,333 @@
+{
+  "document_id" : "D04",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ "multiple_patients" ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "Mother (Mrs P.R.D.)",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "PRD",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "P.R.D.",
+          "start" : 409,
+          "end" : 415
+        } ]
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 29,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "29 years old",
+          "start" : 417,
+          "end" : 429
+        } ]
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "female",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Mrs P.R.D.",
+          "start" : 405,
+          "end" : 415
+        } ],
+        "note" : "Derived from title Mrs and the mother role."
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "sertraline",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "hyponatraemia secondary to sertraline",
+          "start" : 900,
+          "end" : 937
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 50,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "50 mg",
+          "start" : 453,
+          "end" : 458
+        } ]
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "50 mg",
+          "start" : 453,
+          "end" : 458
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "orally",
+          "start" : 467,
+          "end" : 473
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2025-10-14",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "14 October 2025",
+          "start" : 560,
+          "end" : 575
+        } ]
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "headache", "confusion", "vomiting", "hyponatraemia" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "headache",
+          "start" : 807,
+          "end" : 815
+        }, {
+          "quote" : "confusion",
+          "start" : 817,
+          "end" : 826
+        }, {
+          "quote" : "vomiting",
+          "start" : 846,
+          "end" : 854
+        }, {
+          "quote" : "hyponatraemia",
+          "start" : 900,
+          "end" : 913
+        } ]
+      },
+      "event_onset_date" : {
+        "status" : "extracted",
+        "value" : "2026-05-22",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "22 May 2026",
+          "start" : 775,
+          "end" : 786
+        } ]
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovered",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "She has recovered",
+          "start" : 1069,
+          "end" : 1086
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "unknown",
+        "note" : "Both patients remain in hospital, but the report does not state that the mother's reaction caused or prolonged admission."
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "physician",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Dr Meera Kulkarni, MD (Obstetrics)",
+          "start" : 1746,
+          "end" : 1780
+        } ]
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-06-08",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "8 June 2026",
+          "start" : 98,
+          "end" : 109
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "IN",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Pune, Maharashtra, India",
+          "start" : 66,
+          "end" : 90
+        } ]
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ "iron", "folic acid" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "routine iron and folic acid supplements",
+          "start" : 704,
+          "end" : 743
+        } ]
+      }
+    }
+  }, {
+    "case_index" : 1,
+    "label" : "Infant (Baby R.D.)",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "RD",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Baby R.D.",
+          "start" : 1134,
+          "end" : 1143
+        } ]
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 0,
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "delivered at 38 weeks on 3 June 2026",
+          "start" : 1150,
+          "end" : 1186
+        } ],
+        "note" : "Newborn is age 0."
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "male",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "a boy",
+          "start" : 1106,
+          "end" : 1111
+        } ]
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "sertraline",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "in-utero exposure to sertraline",
+          "start" : 1459,
+          "end" : 1490
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "unknown",
+        "note" : "Infant exposure was in utero via the mother; no infant dose stated."
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "unknown",
+        "note" : "No infant dose unit stated."
+      },
+      "suspect_drug_route" : {
+        "status" : "unknown",
+        "note" : "Transplacental exposure; route not stated."
+      },
+      "suspect_drug_start_date" : {
+        "status" : "unknown",
+        "note" : "Start of fetal exposure not clearly stated."
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "jitteriness", "high-pitched cry", "poor feeding", "respiratory distress", "neonatal adaptation syndrome" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "jitteriness",
+          "start" : 1265,
+          "end" : 1276
+        }, {
+          "quote" : "high-pitched cry",
+          "start" : 1280,
+          "end" : 1296
+        }, {
+          "quote" : "poor feeding",
+          "start" : 1298,
+          "end" : 1310
+        }, {
+          "quote" : "mild respiratory distress",
+          "start" : 1315,
+          "end" : 1340
+        }, {
+          "quote" : "neonatal adaptation syndrome",
+          "start" : 1416,
+          "end" : 1444
+        } ]
+      },
+      "event_onset_date" : {
+        "status" : "unknown",
+        "note" : "Only 'within the first 24 hours of life' after birth on 3 June 2026; not a single day."
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovering",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "The symptoms are settling",
+          "start" : 1541,
+          "end" : 1566
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "extracted",
+        "value" : [ "hospitalization" ],
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "remains under observation in the neonatal unit",
+          "start" : 1616,
+          "end" : 1662
+        } ],
+        "note" : "Inferred from continued neonatal unit stay with oxygen requirement."
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "physician",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Dr Sanjay Pathak, DM (Neonatology)",
+          "start" : 1781,
+          "end" : 1815
+        } ]
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-06-08",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "8 June 2026",
+          "start" : 98,
+          "end" : 109
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "IN",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Pune, Maharashtra, India",
+          "start" : 66,
+          "end" : 90
+        } ]
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "did not receive any medicine himself",
+          "start" : 1503,
+          "end" : 1539
+        } ],
+        "note" : "Explicitly no medicines for the infant."
+      }
+    }
+  } ]
+}

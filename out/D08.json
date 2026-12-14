@@ -1,0 +1,208 @@
+{
+  "document_id" : "D08",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "H.M.N., 72-year-old female with methotrexate toxicity",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "HMN",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Initials: H.M.N.",
+          "start" : 717,
+          "end" : 733
+        } ],
+        "note" : "Dots removed to match pattern."
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 72,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "age 72 years at the time of the events",
+          "start" : 767,
+          "end" : 805
+        } ]
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "female",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Sex: Female",
+          "start" : 734,
+          "end" : 745
+        } ]
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "methotrexate",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "The treating team's assessment: methotrexate - probable.",
+          "start" : 11651,
+          "end" : 11707
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 20,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "increased the dose of methotrexate to 20 mg orally once weekly from that date",
+          "start" : 2482,
+          "end" : 2559
+        } ],
+        "note" : "Dose at time of reaction after the 2 March 2026 increase from 15 mg."
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "increased the dose of methotrexate to 20 mg orally once weekly from that date",
+          "start" : 2482,
+          "end" : 2559
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Methotrexate 2.5 mg tablets (oral).",
+          "start" : 1832,
+          "end" : 1867
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2025-10-07",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "started by the rheumatology service on 7 October 2025",
+          "start" : 1886,
+          "end" : 1939
+        } ]
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "pancytopenia", "oral mucositis", "neutropenic sepsis" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "pancytopenia",
+          "start" : 5630,
+          "end" : 5642
+        }, {
+          "quote" : "severe oral mucositis",
+          "start" : 5644,
+          "end" : 5665
+        }, {
+          "quote" : "neutropenic sepsis",
+          "start" : 5670,
+          "end" : 5688
+        } ]
+      },
+      "event_onset_date" : {
+        "status" : "extracted",
+        "value" : "2026-03-19",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "onset of mucositis on or about 19 March 2026 (five days before presentation)",
+          "start" : 10947,
+          "end" : 11023
+        } ],
+        "note" : "Approximate date given."
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "fatal",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Fatal. The cause of death recorded",
+          "start" : 10174,
+          "end" : 10208
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "extracted",
+        "value" : [ "death", "life_threatening", "hospitalization" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Death                          Yes",
+          "start" : 10535,
+          "end" : 10569
+        }, {
+          "quote" : "Life-threatening               Yes",
+          "start" : 10572,
+          "end" : 10606
+        }, {
+          "quote" : "Hospitalisation                Yes",
+          "start" : 10609,
+          "end" : 10643
+        } ]
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "physician",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Dr Priya Natarajan, Consultant Rheumatologist (reporting clinician)",
+          "start" : 12385,
+          "end" : 12452
+        } ],
+        "note" : "Consultant physician."
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-04-14",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Date of this report: 14 April 2026",
+          "start" : 12549,
+          "end" : 12583
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "NZ",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Wellington, New Zealand",
+          "start" : 82,
+          "end" : 105
+        } ]
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ "folic acid", "omeprazole", "cilazapril", "paracetamol", "zoledronic acid" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Folic acid          5 mg once weekly",
+          "start" : 3103,
+          "end" : 3139
+        }, {
+          "quote" : "Omeprazole          20 mg once daily",
+          "start" : 3207,
+          "end" : 3243
+        }, {
+          "quote" : "Cilazapril          2.5 mg once daily",
+          "start" : 3297,
+          "end" : 3334
+        }, {
+          "quote" : "Paracetamol         1 g up to four times daily PRN",
+          "start" : 3385,
+          "end" : 3435
+        }, {
+          "quote" : "Zoledronic acid     5 mg once yearly",
+          "start" : 3475,
+          "end" : 3511
+        } ]
+      }
+    }
+  } ]
+}

@@ -1,0 +1,171 @@
+{
+  "document_id" : "D05",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "D.L., 54-year-old male on clozapine",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "DL",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Initials: D.L.",
+          "start" : 266,
+          "end" : 280
+        } ]
+      },
+      "patient_age_years" : {
+        "status" : "conflict",
+        "note" : "Patient details state age 54, but the narrative says 45-year-old."
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "male",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Sex: Male",
+          "start" : 289,
+          "end" : 298
+        } ]
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "clozapine",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "causally related to clozapine (certain)",
+          "start" : 1847,
+          "end" : 1886
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 300,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "300 mg",
+          "start" : 401,
+          "end" : 407
+        } ],
+        "note" : "Dose at time of reaction (current dose); tablet strength is 100 mg."
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "300 mg",
+          "start" : 401,
+          "end" : 407
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "300 mg orally once daily",
+          "start" : 401,
+          "end" : 425
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2026-02-09",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Date started: 9 February 2026",
+          "start" : 460,
+          "end" : 489
+        } ]
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "agranulocytosis", "neutropenic fever" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Agranulocytosis with neutropenic fever",
+          "start" : 1807,
+          "end" : 1845
+        } ]
+      },
+      "event_onset_date" : {
+        "status" : "unknown",
+        "note" : "Reaction identified 6 April 2026 (low ANC); symptoms for two days before, but onset of the reaction is not explicitly stated."
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovering",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "0.9 x 10^9/L and rising",
+          "start" : 1601,
+          "end" : 1624
+        } ],
+        "note" : "Improving, still inpatient."
+      },
+      "seriousness_criteria" : {
+        "status" : "extracted",
+        "value" : [ "life_threatening", "hospitalization" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Life-threatening: Yes",
+          "start" : 1742,
+          "end" : 1763
+        }, {
+          "quote" : "Hospitalisation: Yes",
+          "start" : 1764,
+          "end" : 1784
+        } ]
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "physician",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Dr Owen Faulkner, Consultant Psychiatrist",
+          "start" : 207,
+          "end" : 248
+        } ]
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-04-11",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Report date: 11 April 2026",
+          "start" : 159,
+          "end" : 185
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "AU",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Brisbane, Queensland, Australia",
+          "start" : 49,
+          "end" : 80
+        } ]
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ "sodium valproate", "lorazepam" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Sodium valproate 500 mg orally twice daily (since 2021).",
+          "start" : 553,
+          "end" : 609
+        }, {
+          "quote" : "Lorazepam 1 mg orally at night as required.",
+          "start" : 610,
+          "end" : 653
+        } ],
+        "note" : "Piperacillin-tazobactam and filgrastim were given to treat the reaction, so excluded."
+      }
+    }
+  } ]
+}

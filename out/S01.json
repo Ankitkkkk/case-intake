@@ -1,0 +1,182 @@
+{
+  "document_id" : "S01",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "Mrs E.W., 81-year-old woman on digoxin",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "EW",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "E.W.",
+          "start" : 376,
+          "end" : 380
+        } ],
+        "note" : "Dots removed."
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 81,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "81 years old",
+          "start" : 393,
+          "end" : 405
+        } ]
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "female",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Mrs E.W.",
+          "start" : 372,
+          "end" : 380
+        } ],
+        "note" : "Derived from title Mrs and 'her mother'."
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "digoxin",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "I believe the reaction is related to digoxin.",
+          "start" : 1337,
+          "end" : 1382
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 0.25,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "digoxin 0.25 mg once daily",
+          "start" : 519,
+          "end" : 545
+        } ]
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "digoxin 0.25 mg once daily",
+          "start" : 519,
+          "end" : 545
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "by mouth",
+          "start" : 546,
+          "end" : 554
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2026-01-05",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "started on 5 January 2026",
+          "start" : 556,
+          "end" : 581
+        } ],
+        "note" : "Dispensing date 12.01.2026 is later and is not a start date; the stated start date is used."
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "nausea", "dizziness", "bradycardia" ],
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "very nauseous",
+          "start" : 991,
+          "end" : 1004
+        }, {
+          "quote" : "dizzy",
+          "start" : 1009,
+          "end" : 1014
+        }, {
+          "quote" : "heart rate of 41 beats per minute",
+          "start" : 1080,
+          "end" : 1113
+        } ]
+      },
+      "event_onset_date" : {
+        "status" : "extracted",
+        "value" : "2026-02-13",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "On 16 February 2026",
+          "start" : 887,
+          "end" : 906
+        } ],
+        "note" : "Three days before 16 February 2026."
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovered",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "the heart rate has returned to normal and that her mother is back home and feeling well",
+          "start" : 1247,
+          "end" : 1334
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "unknown",
+        "note" : "Hospital care is mentioned but admission is not clearly stated; advised to go to emergency department."
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "pharmacist",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "I am a community pharmacist",
+          "start" : 231,
+          "end" : 258
+        } ]
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-02-20",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Fri, 20 Feb 2026",
+          "start" : 178,
+          "end" : 194
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "DE",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Freiburg, Germany",
+          "start" : 262,
+          "end" : 279
+        } ]
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ "bisoprolol", "apixaban" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "bisoprolol 2.5 mg once daily",
+          "start" : 598,
+          "end" : 626
+        }, {
+          "quote" : "apixaban 5 mg twice daily",
+          "start" : 631,
+          "end" : 656
+        } ]
+      }
+    }
+  } ]
+}

@@ -1,0 +1,179 @@
+{
+  "document_id" : "S04",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "54-year-old woman A.S., amoxicillin rash",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "AS",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "initials A.S.",
+          "start" : 294,
+          "end" : 307
+        } ],
+        "note" : "Dots removed."
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 54,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "54-year-old",
+          "start" : 275,
+          "end" : 286
+        } ]
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "female",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "54-year-old woman",
+          "start" : 275,
+          "end" : 292
+        } ]
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "amoxicillin",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "I consider the rash to be probably related to amoxicillin.",
+          "start" : 1149,
+          "end" : 1207
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 500,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "500 mg",
+          "start" : 364,
+          "end" : 370
+        } ]
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "500 mg",
+          "start" : 364,
+          "end" : 370
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "by mouth",
+          "start" : 393,
+          "end" : 401
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2026-05-11",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "She took the first capsule the same evening.",
+          "start" : 494,
+          "end" : 538
+        } ],
+        "note" : "Start is the extraction day, 11 May 2026, per 'same evening'."
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "maculopapular rash" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "erythematous maculopapular rash",
+          "start" : 694,
+          "end" : 725
+        } ],
+        "note" : "Swelling, breathing difficulty and fever were negated and excluded."
+      },
+      "event_onset_date" : {
+        "status" : "extracted",
+        "value" : "2026-05-14",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "On 14 May 2026 she telephoned the clinic",
+          "start" : 540,
+          "end" : 580
+        } ]
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovered",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "the rash had disappeared completely",
+          "start" : 1004,
+          "end" : 1039
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "extracted",
+        "value" : [ "none" ],
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "She was not admitted to hospital",
+          "start" : 1041,
+          "end" : 1073
+        } ],
+        "note" : "No seriousness criterion described; non-serious inferred."
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "other_hcp",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "I am a dental surgeon",
+          "start" : 142,
+          "end" : 163
+        } ],
+        "note" : "Dentists are other_hcp."
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-05-21",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "21 May 2026",
+          "start" : 48,
+          "end" : 59
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "ES",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Valencia, Spain",
+          "start" : 25,
+          "end" : 40
+        } ],
+        "note" : "Clinic located in Spain."
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "She takes no regular medication.",
+          "start" : 1115,
+          "end" : 1147
+        } ],
+        "note" : "Cetirizine and clindamycin were given after the reaction and are not concomitant."
+      }
+    }
+  } ]
+}

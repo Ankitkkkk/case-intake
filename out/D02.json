@@ -1,0 +1,180 @@
+{
+  "document_id" : "D02",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "Mr J.T.O., 67-year-old male with atorvastatin-attributed drug-induced liver injury",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "JTO",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Mr J.T.O.",
+          "start" : 53,
+          "end" : 62
+        } ]
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 67,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "67 years",
+          "start" : 77,
+          "end" : 85
+        } ]
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "male",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Sex: Male",
+          "start" : 95,
+          "end" : 104
+        } ]
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "atorvastatin",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "attributed to atorvastatin",
+          "start" : 1201,
+          "end" : 1227
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 40,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "40 mg",
+          "start" : 550,
+          "end" : 555
+        } ]
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "40 mg",
+          "start" : 550,
+          "end" : 555
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "orally once daily at night",
+          "start" : 556,
+          "end" : 582
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2025-11-20",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "started by his general practitioner on 20 November 2025",
+          "start" : 587,
+          "end" : 642
+        } ]
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "drug-induced liver injury" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Acute drug-induced liver injury, hepatocellular pattern",
+          "start" : 1144,
+          "end" : 1199
+        } ],
+        "note" : "Negated symptoms (rash, pruritus, fever, joint pain) excluded."
+      },
+      "event_onset_date" : {
+        "status" : "extracted",
+        "value" : "2026-01-04",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "approximately 4 January 2026",
+          "start" : 1251,
+          "end" : 1279
+        } ],
+        "note" : "Approximate but complete date."
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovering",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Improving at discharge, not yet fully recovered.",
+          "start" : 1516,
+          "end" : 1564
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "extracted",
+        "value" : [ "hospitalization" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Admission date: 18 January 2026     Discharge date: 29 January 2026",
+          "start" : 105,
+          "end" : 172
+        } ]
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "physician",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Consultant Hepatologist",
+          "start" : 1723,
+          "end" : 1746
+        } ],
+        "note" : "Consultant physician inferred."
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-02-02",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Report prepared: 2 February 2026",
+          "start" : 210,
+          "end" : 242
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "IE",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Country: Ireland",
+          "start" : 243,
+          "end" : 259
+        } ],
+        "note" : "ISO code derived from country name."
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ "metformin", "amlodipine" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "metformin 1000 mg orally twice daily",
+          "start" : 411,
+          "end" : 447
+        }, {
+          "quote" : "amlodipine 5 mg orally once daily",
+          "start" : 502,
+          "end" : 535
+        } ]
+      }
+    }
+  } ]
+}

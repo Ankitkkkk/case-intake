@@ -1,0 +1,182 @@
+{
+  "document_id" : "D01",
+  "catalog_version" : "1.0",
+  "model" : "anthropic/claude-sonnet-5-5",
+  "flags" : [ ],
+  "cases" : [ {
+    "case_index" : 0,
+    "label" : "Mrs M.K., 54-year-old woman, amoxicillin rash and facial swelling",
+    "fields" : {
+      "patient_initials" : {
+        "status" : "extracted",
+        "value" : "MK",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "M.K.",
+          "start" : 280,
+          "end" : 284
+        } ]
+      },
+      "patient_age_years" : {
+        "status" : "extracted",
+        "value" : 54,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "54-year-old",
+          "start" : 288,
+          "end" : 299
+        } ]
+      },
+      "patient_sex" : {
+        "status" : "extracted",
+        "value" : "female",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "woman",
+          "start" : 300,
+          "end" : 305
+        } ]
+      },
+      "suspect_drug_name" : {
+        "status" : "extracted",
+        "value" : "amoxicillin",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "the reaction is probably related to amoxicillin",
+          "start" : 1050,
+          "end" : 1097
+        } ]
+      },
+      "suspect_drug_dose_value" : {
+        "status" : "extracted",
+        "value" : 500,
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "500 mg",
+          "start" : 385,
+          "end" : 391
+        } ]
+      },
+      "suspect_drug_dose_unit" : {
+        "status" : "extracted",
+        "value" : "mg",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "500 mg",
+          "start" : 385,
+          "end" : 391
+        } ]
+      },
+      "suspect_drug_route" : {
+        "status" : "extracted",
+        "value" : "oral",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "orally",
+          "start" : 414,
+          "end" : 420
+        } ]
+      },
+      "suspect_drug_start_date" : {
+        "status" : "extracted",
+        "value" : "2026-03-02",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "2 March 2026",
+          "start" : 508,
+          "end" : 520
+        } ]
+      },
+      "event_terms" : {
+        "status" : "extracted",
+        "value" : [ "maculopapular rash", "lip swelling", "periorbital swelling" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "pruritic maculopapular rash",
+          "start" : 566,
+          "end" : 593
+        }, {
+          "quote" : "swelling of the lips",
+          "start" : 643,
+          "end" : 663
+        }, {
+          "quote" : "periorbital area",
+          "start" : 668,
+          "end" : 684
+        } ]
+      },
+      "event_onset_date" : {
+        "status" : "extracted",
+        "value" : "2026-03-04",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "4 March 2026",
+          "start" : 526,
+          "end" : 538
+        } ]
+      },
+      "event_outcome" : {
+        "status" : "extracted",
+        "value" : "recovered",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "resolved completely by 7 March 2026",
+          "start" : 901,
+          "end" : 936
+        } ]
+      },
+      "seriousness_criteria" : {
+        "status" : "extracted",
+        "value" : [ "hospitalization" ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "admitted for observation",
+          "start" : 732,
+          "end" : 756
+        } ]
+      },
+      "reporter_type" : {
+        "status" : "extracted",
+        "value" : "physician",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "Consultant Dermatologist",
+          "start" : 1134,
+          "end" : 1158
+        } ]
+      },
+      "report_date" : {
+        "status" : "extracted",
+        "value" : "2026-03-10",
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "10 March 2026",
+          "start" : 74,
+          "end" : 87
+        } ]
+      },
+      "country" : {
+        "status" : "extracted",
+        "value" : "GB",
+        "confidence" : "medium",
+        "provenance" : [ {
+          "quote" : "Leeds, United Kingdom",
+          "start" : 45,
+          "end" : 66
+        } ],
+        "note" : "Derived from the reporter's hospital location."
+      },
+      "concomitant_drugs" : {
+        "status" : "extracted",
+        "value" : [ ],
+        "confidence" : "high",
+        "provenance" : [ {
+          "quote" : "not taking any other medication",
+          "start" : 974,
+          "end" : 1005
+        } ],
+        "note" : "Report states no other medication."
+      }
+    }
+  } ]
+}
