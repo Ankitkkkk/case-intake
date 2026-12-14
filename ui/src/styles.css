@@ -132,3 +132,30 @@ mark.active { background: #ffe18b; border-color: #bb770a; color: #3d2c00; border
   .source-text { font-size: 16px; padding: 14px }
   .filters button { padding: 5px 8px }
 }
+.progress { display: grid; gap: 5px; flex-shrink: 0; color: #285754; font-size: 14px; font-variant-numeric: tabular-nums }
+.progress progress { width: 100%; height: 7px; accent-color: var(--accent) }
+.row small { margin-top: 3px }
+.field-button .badge { justify-self: end }
+.field-button .decision { font-weight: 600; font-size: 12px; margin-top: 2px; color: var(--accent) }
+.field-button .reject { color: #9d4142 }
+.field-button .edit, .edited { color: #5747a1 }
+.rejected { text-decoration: line-through; color: #53666a }
+.preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.original { font-weight: 600 }
+.actions, .chooser { display: flex; flex-wrap: wrap; gap: 7px; align-items: center }
+.actions button, .chooser button { font-size: 13px; padding: 6px 14px; max-width: 100% }
+button.primary { background: var(--accent); color: white; border-color: var(--accent) }
+button.primary:hover { background: #004e43 }
+button:disabled { opacity: .55; cursor: wait }
+.field-info .edit { margin-bottom: 12px }
+.chooser { background: #edf8f6; padding: 10px 15px; font-size: 13px; max-height: 35%; overflow: auto }
+mark[role=button] { cursor: pointer }
+mark[role=button]:hover { background: #b2eddb }
+@media (min-width: 901px) {
+  .field-button { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 132px }
+}
+@media (max-width: 720px) {
+  header .wrap > span { font-size: 0 }
+  header .wrap > span::after { content: 'Local review'; font-size: 13px }
+  .progress { font-size: 12px }
+}

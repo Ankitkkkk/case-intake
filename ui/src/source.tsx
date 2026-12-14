@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { evidenceSegments, matchesSource, type Citation } from './evidence.js'
 import type { Patient } from './model.js'
 
@@ -22,9 +22,19 @@ interface Props {
   text: string | null
   evidence: ReturnType<typeof evidenceFor>
   selected?: string
+  onChoose?: (id: string) => void
+  labels?: Map<string, string>
 }
 
-export function Source({ text, evidence, selected }: Props) {
+export function Source({ text, evidence, selected, onChoose, labels }: Props) {
+  const [choices, setChoices] = useState<string[]>([])
+  function choose(ids: string[]) {
+    if (ids.length > 1) setChoices(ids)
+    else {
+      setChoices([])
+      if (ids[0]) onChoose?.(ids[0])
+    }
+  }
   const pane = useRef<HTMLPreElement>(null)
   useEffect(() => {
     const parent = pane.current
@@ -34,8 +44,28 @@ export function Source({ text, evidence, selected }: Props) {
     }
   }, [selected, text])
   if (text === null) return <div className="notice">This PDF has no text layer.</div>
-  return <pre ref={pane} tabIndex={0} className="source-text" aria-label="Source text">
-    {evidence.segments.map(({ text, fieldIds }, index) => !fieldIds.length ? text :
-      <mark key={index} className={selected && fieldIds.includes(selected) ? 'active' : ''}>{text}</mark>)}
-  </pre>
+  return <>
+    {choices.length > 1 && <div className="chooser" role="group" aria-label="Shared quote">
+      <strong>Shared quote</strong>
+      {choices.map(id => <button key={id} onClick={() => choose([id])}>{labels?.get(id) ?? id}</button>)}
+      <button onClick={() => setChoices([])}>Close</button>
+    </div>}
+    <pre ref={pane} tabIndex={0} className="source-text" aria-label="Source text">
+      {evidence.segments.map(({ text, fieldIds }, index) => {
+        if (!fieldIds.length) return text
+        const ids = fieldIds.filter(id => labels?.has(id))
+        const handlers = onChoose && ids.length ? {
+          role: 'button', tabIndex: 0, title: ids.map(id => labels?.get(id)).join(', '),
+          onClick: () => choose(ids),
+          onKeyDown: (e: React.KeyboardEvent) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              choose(ids)
+            }
+          }
+        } : {}
+        return <mark key={index} {...handlers} className={selected && fieldIds.includes(selected) ? 'active' : ''}>{text}</mark>
+      })}
+    </pre>
+  </>
 }

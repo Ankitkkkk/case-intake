@@ -59,9 +59,7 @@ function App() {
         <path d="M9 18h5l3-6 3 12 2-6h4" stroke="#123c40" strokeWidth="2.4" strokeLinejoin="round"/>
       </svg>
       Case intake
-      <span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <rect x="3" y="7" width="10" height="8" rx="2"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/>
-      </svg>Read only</span>
+      <span>{id ? 'J / K  Navigate   ·   A  Accept   ·   R  Reject' : 'Local review'}</span>
     </div></header>
     <main className={id ? "desk wrap" : "wrap"}>
       {id && <nav className="document-nav" aria-label="Reports">
@@ -86,7 +84,8 @@ function App() {
             {data.documents.length === 0 ? <EmptyTray/> : data.documents.map(d =>
               <button className="row" key={d.id} onClick={() => navigate(d.id)}>
                 <b>{d.id}</b><span>{d.title}{d.flags.map(f => <small key={f}>{f.replaceAll('_', ' ')}</small>)}</span>
-                <span>{d.caseCount} {d.caseCount === 1 ? 'case' : 'cases'}</span>
+                <span>{d.caseCount} {d.caseCount === 1 ? 'case' : 'cases'}
+                  {d.totalFields > 0 && <small>{d.reviewedFields} of {d.totalFields} reviewed</small>}</span>
                 <span aria-hidden="true">›</span>
               </button>)}
           </section>

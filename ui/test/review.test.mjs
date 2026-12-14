@@ -61,3 +61,25 @@ test('a report without an adverse event explains its empty case list', () => {
   const document = { id: 'z', title: 'Other', text: 'Unopened', extraction: { catalog_version:'next', flags:['no_adverse_event'], cases:[] } }
   assert.match(renderToStaticMarkup(createElement(Report, { document, catalog })), /No adverse event/)
 })
+
+test('saved edits stay distinct from original evidence and a conflicting case label is hidden', () => {
+  const fields = { added: { status: 'conflict', note: 'Age 45 or 54' } }
+  const document = { id: 'a', title: 'Example', text: 'Question',
+    decisions: { 0: { added: { action: 'edit', value: ['Confirmed'] } } },
+    extraction: { catalog_version:'next', cases:[{case_index:0, label:'Incorrect heading', fields}] } }
+  const html = renderToStaticMarkup(createElement(Report, { document, catalog }))
+  assert.doesNotMatch(html, /Incorrect heading/)
+  for (const text of ['Age 45 or 54', 'Edited', 'Confirmed', '1 of 1 reviewed', 'Accept', 'Reject']) {
+    assert.ok(html.includes(text), text)
+  }
+})
+
+test('editor sends numbers, independent list entries and deliberate empty lists', async () => {
+  const { editValue } = await import('../dist/controls.js')
+  assert.equal(editValue({ type: 'integer' }, '0'), 0)
+  assert.throws(() => editValue({ type:'number' }, ''))
+  assert.throws(() => editValue({ type:'integer' }, '3.5'))
+  assert.deepEqual(editValue({type:'string_list'}, ['one', ' ', 'two ']), ['one','two'])
+  assert.deepEqual(editValue({type:'string_list'}, ['']), [])
+  assert.deepEqual(editValue({type:'coded_multi'}, ['a','b']), ['a','b'])
+})

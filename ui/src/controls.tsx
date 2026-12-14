@@ -44,3 +44,17 @@ export function FieldControl({ field, value, change }: Props) {
     }
   }
 }
+
+export function editValue(field: Field, value: InputValue): Value {
+  if (Array.isArray(value)) {
+    return field.type === 'string_list' ? value.map(item => item.trim()).filter(Boolean) : value
+  }
+  if (!value.trim()) throw new Error('Enter a value before saving.')
+  if (field.type === 'number' || field.type === 'integer') {
+    const number = Number(value)
+    if (!Number.isFinite(number)) throw new Error('Enter a valid number.')
+    if (field.type === 'integer' && !Number.isSafeInteger(number)) throw new Error('Enter a whole number.')
+    return number
+  }
+  return value.trim()
+}

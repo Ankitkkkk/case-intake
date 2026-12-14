@@ -12,7 +12,7 @@ export interface Catalog {
   sections?: { id: string, label: string }[]
   fields: Field[]
 }
-export interface Summary { id: string, title: string, caseCount: number, flags: string[] }
+export interface Summary { id: string, title: string, caseCount: number, flags: string[], reviewedFields: number, totalFields: number, duplicateIds: string[] }
 export type Value = string | number | string[]
 export interface FieldResult {
   status: string
@@ -22,7 +22,10 @@ export interface FieldResult {
   provenance?: { quote: string, start: number, end: number }[]
 }
 export interface Patient { case_index: number, label?: string, fields: Record<string, FieldResult> }
+export interface Decision { action: 'accept' | 'reject' | 'edit', value?: Value }
+export type Decisions = Record<number, Record<string, Decision>>
 export interface Detail {
+  decisions?: Decisions
   id: string
   title: string
   text: string | null

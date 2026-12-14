@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
-import { atRisk, display, sectionsOf, type Catalog, type Detail, type Patient } from './model.js'
+import { useMemo, useState, useEffect, useRef } from 'react'
+import { atRisk, display, sectionsOf, type Catalog, type Detail, type Patient, type Decision } from './model.js'
 import { Source, evidenceFor } from './source.js'
-import { FieldControl, inputValue } from './controls.js'
+import { DecisionEditor, shortcut } from './decisions.js'
 
 export function FieldCatalog({ catalog }: { catalog: Catalog }) {
   const groups = sectionsOf(catalog)
@@ -42,19 +42,28 @@ export function Report({ document, catalog }: ReviewProps) {
   const { cases, flags = [], catalog_version } = document.extraction
   const [index, setIndex] = useState(0)
   const patient = cases[index]
+  const [decisions, setDecisions] = useState(document.decisions ?? {})
+  const total = cases.reduce((count, c) => count + Object.keys(c.fields).length, 0)
+  const reviewed = Object.values(decisions).reduce((count, d) => count + Object.keys(d).length, 0)
+  const caseIndex = patient?.case_index ?? index
+  function record(id: string, decision: Decision) {
+    setDecisions(previous => ({ ...previous, [caseIndex]: { ...previous[caseIndex], [id]: decision } }))
+  }
   return <>
     <div className="case-heading">
       <h1>{document.title}</h1>
       {cases.length > 1 && <select aria-label="Case" value={index} onChange={e => setIndex(Number(e.target.value))}>
         {cases.map((c, i) => <option key={i} value={i}>Case {i + 1}{c.label && ' · ' + c.label}</option>)}
       </select>}
-      {cases.length === 1 && <strong>{patient?.label || '1 case'}</strong>}
+      {total > 0 && <div className="progress" role="status">{reviewed} of {total} reviewed
+        <progress value={reviewed} max={total} aria-label="Document progress"/></div>}
     </div>
     {catalog_version !== catalog.catalog_version && <p role="alert" className="warning">
       These values use catalog {catalog_version}. Run <code>./replay.sh</code> with this catalog, then refresh.
     </p>}
     {patient && flags.length > 0 && <div className="flags">{flags.map(f => <span key={f}>{f.replaceAll('_',' ')}</span>)}</div>}
-    <ReviewDesk key={index} document={document} catalog={catalog} patient={patient}/>
+    <ReviewDesk key={index} document={document} catalog={catalog} patient={patient}
+      decisions={decisions[caseIndex] ?? {}} record={record}/>
   </>
 }
 
@@ -65,11 +74,19 @@ function NoCase({ flags }: { flags: string[] }) {
   return <div className="notice">
     <h3>{title}</h3>
     <p>No cases were extracted from this report.</p>
+    {flags.includes('unsupported_format') && !flags.includes('processing_failure') &&
+      <p>Open the original PDF in the documents folder for manual review.</p>}
     {flags.filter(f => f.startsWith('missing_')).map(f => <small key={f}>{f.replaceAll('_',' ')}</small>)}
   </div>
 }
 
-function ReviewDesk({ document, catalog, patient }: ReviewProps & { patient?: Patient }) {
+interface DeskProps extends ReviewProps {
+  patient?: Patient
+  decisions: Record<string, Decision>
+  record: (id: string, decision: Decision) => void
+}
+
+function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps) {
   const [riskOnly, setRiskOnly] = useState(false)
   const [focus, setFocus] = useState<string>()
   const evidence = useMemo(() => evidenceFor(document.text, patient), [document.text, patient])
@@ -79,6 +96,31 @@ function ReviewDesk({ document, catalog, patient }: ReviewProps & { patient?: Pa
   const visible = riskOnly ? risky : fields
   const selected = visible.find(f => f.id === focus) ?? visible[0]
   const spans = selected && patient?.fields[selected.id]?.provenance
+  const activeRow = useRef<HTMLDivElement>(null)
+  function choose(id: string) {
+    if (!visible.some(f => f.id === id)) setRiskOnly(false)
+    setFocus(id)
+    requestAnimationFrame(() => {
+      const row = activeRow.current
+      const pane = row?.closest('.field-scroll')
+      if (!row || !pane) return
+      const bounds = pane.getBoundingClientRect()
+      const item = row.getBoundingClientRect()
+      if (item.bottom > bounds.bottom || item.top < bounds.top + 40) pane.scrollTop += item.top - bounds.top - 42
+      row.querySelector('button')?.focus({ preventScroll: true })
+    })
+  }
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const key = shortcut(event)
+      if (!selected || !patient || (key !== 'j' && key !== 'k')) return
+      event.preventDefault()
+      const next = visible[visible.indexOf(selected) + (key === 'j' ? 1 : -1)]
+      if (next) choose(next.id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
   return <div className="workspace">
     <section className="paper">
       <div className="pane-title">
@@ -86,7 +128,8 @@ function ReviewDesk({ document, catalog, patient }: ReviewProps & { patient?: Pa
         <span>{selected && spans?.length && !evidence.invalid.has(selected.id)
           ? spans.length + (spans.length === 1 ? ' quote' : ' quotes') : document.id}</span>
       </div>
-      <Source text={document.text} selected={selected?.id} evidence={evidence}/>
+      <Source text={document.text} selected={selected?.id} evidence={evidence}
+        labels={new Map(fields.map(f => [f.id, f.label ?? f.id]))} onChoose={choose}/>
     </section>
     <section className="fields">
       <div className="pane-title">
@@ -106,20 +149,30 @@ function ReviewDesk({ document, catalog, patient }: ReviewProps & { patient?: Pa
               <h3>{group.label}</h3>
               {shown.map(field => {
                 const result = patient.fields[field.id]
+                const decision = decisions[field.id]
+                const edited = decision?.action === 'edit'
                 const open = field === selected
                 const status = result?.status ?? 'unknown'
                 const badge = status === 'extracted' ? result?.confidence ?? 'unrated' : status
-                return <div className={'field' + (open ? ' selected' : '')} key={field.id}>
-                  <button className="field-button" aria-expanded={open} onClick={() => setFocus(field.id)}>
-                    <span>{field.label ?? field.id}</span>
-                    <strong>{display(field, result?.value)}</strong>
+                return <div className={'field' + (open ? ' selected' : '')} key={field.id} ref={open ? activeRow : null}>
+                  <button className="field-button" aria-expanded={open} onClick={() => choose(field.id)}>
+                    <span>{field.label ?? field.id}
+                      {decision && <small className={'decision ' + decision.action}>
+                        {edited ? 'Edited' : decision.action === 'accept' ? 'Accepted' : 'Rejected'}
+                      </small>}
+                    </span>
+                    <strong className={edited ? 'edited' : decision?.action === 'reject' ? 'rejected' : ''}>
+                      {edited ? display(field, decision.value) : result?.value === undefined && result?.note ?
+                        <small className="preview">{result.note}</small> : display(field, result?.value)}
+                    </strong>
                     <span className={'badge ' + badge}>{status === 'extracted' ? badge + ' confidence' :
                       status === 'conflict' ? 'Conflict' : 'Unknown'}</span>
                   </button>
                   {open && <div className="field-info">
                     {evidence.invalid.has(field.id) && <p role="alert" className="warning">Evidence does not match the source.</p>}
                     {result?.note && <p>{result.note}</p>}
-                    <FieldControl field={field} value={inputValue(field, result?.value)}/>
+                    {result && <DecisionEditor docId={document.id} index={patient.case_index}
+                      field={field} result={result} decision={decision} onSave={d => record(field.id, d)}/>}
                     {field.guidance && <details><summary>Field guidance</summary><p>{field.guidance}</p></details>}
                   </div>}
                 </div>

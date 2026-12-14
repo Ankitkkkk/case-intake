@@ -54,6 +54,37 @@ public final class Catalog {
 
     public JsonNode json() { return root.deepCopy(); }
 
+    public boolean contains(String id) {
+        return root.get("fields").valueStream().anyMatch(field -> id.equals(field.get("id").textValue()));
+    }
+
+    /** Accept typed JSON at the review boundary, then apply the same value checks as extraction. */
+    public JsonNode validateEdit(String id, JsonNode value) {
+        var field = root.get("fields").valueStream().filter(f -> id.equals(f.get("id").textValue()))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown field"));
+        require(value != null && !value.isNull(), "Provide an edited value");
+        var values = JSON.arrayNode();
+        switch (field.get("type").asText()) {
+            case "string_list", "coded_multi" -> {
+                require(value.isArray(), "Expected a list");
+                value.forEach(values::add);
+            }
+            case "integer" -> {
+                require(value.isIntegralNumber(), "Expected a whole number");
+                values.add(value.asText());
+            }
+            case "number" -> {
+                require(value.isNumber(), "Expected a number");
+                values.add(value.asText());
+            }
+            default -> {
+                require(value.isTextual(), "Expected text");
+                values.add(value.textValue());
+            }
+        }
+        return convert(field, values);
+    }
+
     static JsonNode convert(JsonNode field, JsonNode values) {
         String type = field.path("type").asText();
         require(values.isArray(), "Expected an array of draft values");

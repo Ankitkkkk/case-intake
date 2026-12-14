@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class ReviewControllerTest {
@@ -34,7 +36,7 @@ class ReviewControllerTest {
         Files.writeString(documents.resolve("A.txt"), TEXT);
         Files.createFile(Files.createDirectory(documents.resolve("nested")).resolve("B.pdf"));
         Files.writeString(documents.resolve("C.txt"), "\n  First heading  \nBody");
-        var controller = new ReviewController(new ObjectMapper(), catalog, documents, output);
+        var controller = new ReviewController(new ObjectMapper(), catalog, documents, output, root.resolve("reviews"));
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -97,5 +99,64 @@ class ReviewControllerTest {
         publish();
         Files.writeString(output.resolve("B.json"), RESULT);
         mvc.perform(get("/api/documents/B")).andExpect(status().isInternalServerError());
+    }
+
+    private static final String FIELD = "/api/documents/A/cases/0/fields/custom";
+
+    private org.springframework.test.web.servlet.ResultActions decide(String path, String body) throws Exception {
+        return mvc.perform(patch(path).contentType("application/json").content(body));
+    }
+
+    @Test void replacesDecisionsWithoutDoubleCountingOrChangingTheExtraction() throws Exception {
+        publish();
+        for (String action : java.util.List.of("accept", "reject", "reject")) {
+            decide(FIELD, "{\"action\":\"" + action + "\"}").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.decision.action").value(action))
+                    .andExpect(jsonPath("$.reviewedFields").value(1))
+                    .andExpect(jsonPath("$.totalFields").value(2));
+        }
+        decide(FIELD.replace("/0/", "/1/"), "{\"action\":\"edit\",\"value\":\"Changed\"}").andExpect(status().isOk());
+        mvc = MockMvcBuilders.standaloneSetup(new ReviewController(new ObjectMapper(), catalog, documents, output,
+                root.resolve("reviews"))).build();
+        mvc.perform(get("/api/documents")).andExpect(jsonPath("$[0].reviewedFields").value(2));
+        mvc.perform(get("/api/documents/A"))
+                .andExpect(jsonPath("$.decisions['0'].custom.action").value("reject"))
+                .andExpect(jsonPath("$.decisions['1'].custom.value").value("Changed"));
+        assertEquals(RESULT, Files.readString(output.resolve("A.json")));
+        Files.writeString(documents.resolve("A.txt"), "New source");
+        mvc.perform(get("/api/documents/A")).andExpect(jsonPath("$.decisions").isEmpty());
+    }
+
+    @Test void aStorageFailureIsReportedWithoutChangingTheExtraction() throws Exception {
+        publish();
+        Files.createFile(root.resolve("reviews"));
+        decide(FIELD, "{\"action\":\"accept\"}").andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error").value("Could not save the review file"));
+        assertEquals(RESULT, Files.readString(output.resolve("A.json")));
+    }
+
+    @Test void validatesEditsAndOnlyKeepsDecisionsValidForThisField() throws Exception {
+        publish();
+        for (String body : java.util.List.of("{}", "{\"action\":\"edit\"}", "{\"action\":\"edit\",\"value\":32}",
+                "{\"action\":\"accept\",\"value\":\"abc\"}", "{\"action\":\"maybe\"}")) {
+            decide(FIELD, body).andExpect(status().isBadRequest());
+        }
+        for (String path : java.util.List.of(FIELD.replace("/A/", "/other/"), FIELD.replace("/0/", "/2/"),
+                FIELD.replace("custom", "absent"))) {
+            decide(path, "{\"action\":\"accept\"}").andExpect(status().isNotFound());
+        }
+        decide(FIELD, "{\"action\":\"edit\",\"value\":\"good\"}").andExpect(status().isOk());
+        Files.writeString(catalog, """
+                {"catalog_version":"v3","fields":[{"id":"custom","type":"string"},{"id":"new","type":"number"}]}
+                """);
+        mvc.perform(get("/api/documents/A")).andExpect(jsonPath("$.decisions['0'].custom.value").value("good"));
+        Files.writeString(catalog, """
+                {"catalog_version":"v3","fields":[{"id":"custom","type":"string","validation":{"pattern":"^[A-Z]+$"}}]}
+                """);
+        mvc.perform(get("/api/documents/A")).andExpect(jsonPath("$.decisions").isEmpty());
+        decide(FIELD, "{\"action\":\"edit\",\"value\":\"bad\"}").andExpect(status().isBadRequest());
+        decide(FIELD, "{\"action\":\"accept\"}").andExpect(status().isOk());
+        Files.writeString(output.resolve("A.json"), RESULT.replace("unknown", "conflict"));
+        mvc.perform(get("/api/documents/A")).andExpect(jsonPath("$.decisions").isEmpty());
     }
 }
