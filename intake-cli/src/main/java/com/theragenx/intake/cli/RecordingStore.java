@@ -112,5 +112,5 @@ final class RecordingStore {
         } finally { Files.deleteIfExists(tmp); }
     }
 
-    String redact(String text) { return text.replace(credential,"[redacted]"); }
+    String redact(String text) { return CredentialRedactor.redact(text, credential); }
 }

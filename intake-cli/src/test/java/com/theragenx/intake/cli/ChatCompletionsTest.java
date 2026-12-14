@@ -33,7 +33,9 @@ class ChatCompletionsTest {
         return envelope.toString();
     }
 
-    @Test void recordsAndReplaysTheConfiguredProtocolWithTheSameCoverageAndRetryRules() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"literal", "envelope", "draft", "both"})
+    void recordsAndReplaysTheConfiguredProtocolWithTheSameCoverageAndRetryRules(String encoding) throws Exception {
         var input = Path.of("src/test/resources/trial");
         var source = SourceDocument.discover(input).getFirst();
         var definition = Path.of("../catalog/field_catalog.json");
@@ -43,7 +45,13 @@ class ChatCompletionsTest {
         ClaudeProviderTest.fillUnknowns(draft.at("/cases/0"), catalog, catalog.json().get("fields").size());
         // A provider may echo a secret in an otherwise well-formed diagnostic note.
         ((com.fasterxml.jackson.databind.node.ObjectNode) draft.at("/cases/0/fields/0")).put("note", TOKEN);
-        var complete = answer("stop", draft.toString(), null);
+        var sanitized = answer("stop", draft.toString().replace(TOKEN, "[redacted]"), null);
+        String payload = draft.toString();
+        if (encoding.equals("draft") || encoding.equals("both"))
+            payload = payload.replace(TOKEN, TOKEN.replace("-", "\\u002D"));
+        String complete = answer("stop", payload, null);
+        if (encoding.equals("envelope") || encoding.equals("both"))
+            complete = complete.replace("dummy", "d\\u0075mmy");
 
         var builder = RestClient.builder().baseUrl("http://localhost/proxy/v1");
         var stub = MockRestServiceServer.bindTo(builder).build();
@@ -80,11 +88,12 @@ class ChatCompletionsTest {
         assertEquals("openai", record.path("provider").asText());
         assertEquals(3, record.get("attempt").intValue());
         assertEquals(sent.get(), record.get("request").asText());
-        assertEquals(complete.replace(TOKEN, "[redacted]"), record.get("response").asText());
+        assertEquals(sanitized, record.get("response").asText());
         try (var files = Files.walk(root.resolve("extract"))) {
             for (var file : files.filter(Files::isRegularFile).toList()) assertFalse(Files.readString(file).contains(TOKEN));
         }
         var result = JSON.readTree(output.resolve("demo.json").toFile());
+        assertEquals("[redacted]", result.at("/cases/0/fields/patient_age_years/note").asText());
         assertFalse(result.toString().contains(TOKEN));
         assertEquals("openai/demo", result.get("model").asText());
         assertEquals(42, result.at("/cases/0/fields/patient_age_years/value").intValue());

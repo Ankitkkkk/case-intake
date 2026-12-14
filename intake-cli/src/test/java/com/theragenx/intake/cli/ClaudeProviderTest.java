@@ -150,6 +150,23 @@ class ClaudeProviderTest {
         server.verify();
     }
 
+    @Test void redactsMixedEscapesAndPreservesSurroundingWireBytes() {
+        var store = new RecordingStore(fixtures, "demo/token");
+        String text = "prefix\\t demo\\/token, demo\\u005cu002ftoken, demo/token \\u00e9";
+        assertEquals("prefix\\t [redacted], [redacted], [redacted] \\u00e9", store.redact(text));
+    }
+
+    @Test void redactsEvenACompletelyEscapedCredentialInAnErrorBody() throws Exception {
+        StringBuilder encoded = new StringBuilder();
+        for (char c : KEY.toCharArray()) encoded.append("\\u%04x".formatted((int) c));
+        server.expect(r -> {}).andRespond(withStatus(HttpStatus.UNAUTHORIZED)
+                .body("{\"error\":\"" + encoded + "\"}"));
+        var failure = assertThrows(IOException.class, () -> provider(30,100000,100000).extract(SOURCE,catalog()));
+        assertFalse(failure.getMessage().contains(KEY));
+        var body = records().getFirst().get("response").textValue();
+        assertEquals("[redacted]", JSON.readTree(body).get("error").textValue());
+    }
+
     @Test void refusalAndTruncationAreRecordedFailures() throws Exception {
         for (String reason : List.of("refusal","max_tokens")) {
             var builder = RestClient.builder().baseUrl("http://localhost");
