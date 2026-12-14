@@ -82,10 +82,15 @@ final class ReplayCommand {
                 Path replacement = stage.resolve(file.getFileName());
                 if (file.endsWith(".DS_Store") && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
                     Files.copy(file, replacement, LinkOption.NOFOLLOW_LINKS);
-                } else {
-                    // Only recover a truncated file if this replay already staged its replacement.
-                    OutputWriter.requireOutput(file, Files.isRegularFile(replacement, LinkOption.NOFOLLOW_LINKS));
+                    continue;
                 }
+                boolean staged = Files.isRegularFile(replacement, LinkOption.NOFOLLOW_LINKS);
+                // A cut after a comma, inside a number or within UTF-8 need not raise JsonEOFException.
+                // An exact byte prefix of a staged report is safe to regenerate at any cut point.
+                if (staged && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                        && Files.size(file) < Files.size(replacement)
+                        && Files.mismatch(file, replacement) == Files.size(file)) continue;
+                OutputWriter.requireOutput(file, staged);
             }
         }
     }

@@ -118,6 +118,19 @@ class ReplayCommandTest {
         assertTrue(JSON.readTree(out.resolve("S03.json").toFile()).path("cases").isEmpty());
     }
 
+    @Test void restoresGeneratedFilesCutJustAfterACommaOrInsideAPropertyName() throws IOException {
+        replay();
+        var report = out.resolve("demo.json");
+        var index = out.resolve("duplicates.json");
+        var original = Files.readString(report);
+        var groups = Files.readString(index);
+        Files.writeString(report, original.substring(0, original.indexOf(",\n") + 2));
+        Files.writeString(index, groups.substring(0, groups.indexOf("groups") + 3));
+        replay();
+        assertEquals(original, Files.readString(report));
+        assertEquals(groups, Files.readString(index));
+    }
+
     @Test void refusalNamesDamagedForeignFilesAndProtectsValidNonOutputsEvenAtTargetPaths() throws IOException {
         Path other = Files.writeString(out.resolve("other.json"), "{");
         var error = assertThrows(IOException.class, this::replay);
