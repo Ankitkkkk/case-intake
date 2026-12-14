@@ -204,6 +204,22 @@ class ClaudeProviderTest {
                 fixtures,limits,positive,zero,"medium"));
     }
 
+    @Test void quoteExamplesAreAbsentFromEverySuppliedText() throws IOException {
+        String system = ExtractionRequest.body("stub", 300, "medium", SOURCE, catalog()).get("system").asText();
+        String instructions = system.split("Trusted catalog:", 2)[0];
+        var examples = java.util.regex.Pattern.compile("\"([^\"]+)\"").matcher(instructions)
+                .results().map(match -> match.group(1)).toList();
+        assertEquals(2, examples.size());
+        var sources = SourceDocument.discover(Path.of("../documents"));
+        assertFalse(sources.isEmpty());
+        for (var source : sources) {
+            String text = source.text().orElse("").toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+            for (String example : examples) {
+                assertFalse(text.contains(example.toLowerCase(Locale.ROOT)), example + " occurs in " + source.id());
+            }
+        }
+    }
+
     @Test void effortConfigurationAndPublishedDefaults() throws Exception {
         assertEquals(32000,ClaudeProvider.DEFAULT_LIMITS.outputTokens());
         assertEquals(java.time.Duration.ofSeconds(600),ClaudeProvider.DEFAULT_READ_TIMEOUT);
@@ -216,7 +232,7 @@ class ClaudeProviderTest {
             assertEquals("high",body.at("/output_config/effort").asText());
             assertEquals(300,body.get("max_tokens").intValue());
             String prompt = body.path("system").asText();
-            for (String required : List.of("54-year-old","500 mg","_value","_unit","three normalized characters"))
+            for (String required : List.of("_value","_unit","three normalized characters"))
                 assertTrue(prompt.contains(required));
         }).andRespond(withSuccess(response("end_turn",EMPTY),MediaType.APPLICATION_JSON));
         provider.extract(SOURCE,catalog());

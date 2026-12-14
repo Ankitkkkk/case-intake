@@ -17,8 +17,8 @@ final class ExtractionRequest {
             scalar in a verbatim quote with disambiguating surrounding context. For each extracted list item
             supply one evidence entry in the same order, repeating shared quotes when necessary. An explicitly
             empty string list also needs evidence. Include supporting catalog IDs for each eligibility element.
-            Quote whole words and numbers with at least three normalized characters, such as "54-year-old"
-            or "500 mg". For matching numeric _value and coded _unit fields, provide evidence for both.
+            Quote whole words and numbers with at least three normalized characters, such as "83-year-old"
+            or "137 mg". For matching numeric _value and coded _unit fields, provide evidence for both.
             Withhold both and explain any partial pair when the report supports only one.
             Keep negated symptoms separate from observed reactions. Distinguish suspect medicines from
             concomitants and from medicines used to treat the reaction. Never guess ambiguous dates or values.
