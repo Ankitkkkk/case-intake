@@ -59,6 +59,7 @@ class RecordedOutputTest {
             assertEquals("attempt-0000000" + count + ".json", Files.readString(paths.filter(p -> p.endsWith("selected")).findFirst().orElseThrow()));
         }
         var result = json.readTree(root.resolve("live/demo.json").toFile());
+        assertEquals("anthropic/test-model", result.get("model").textValue());
         assertTrue(result.get("flags").isEmpty());
         assertEquals(42, result.at("/cases/0/fields/patient_age_years/value").asInt());
         command.run(new DefaultApplicationArguments("--replay", "--documents=" + input, "--catalog=" + catalogFile,

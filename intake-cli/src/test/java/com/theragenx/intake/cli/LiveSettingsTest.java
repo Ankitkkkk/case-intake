@@ -38,6 +38,19 @@ class LiveSettingsTest {
         assertFalse(settings.toString().contains("dummy-key"));
     }
 
+    @Test void chatCompletionsSelectsItsOwnEndpointAndCredential() {
+        var settings = LiveSettings.from(Map.of(
+                "INTAKE_PROVIDER", "openai",
+                "ANTHROPIC_BASE_URL", "http://localhost:9001",
+                "OPENAI_BASE_URL", "http://localhost:9002/v1"));
+        assertEquals("http://localhost:9002/v1", settings.baseUrl());
+        assertThrows(IllegalArgumentException.class,
+                () -> settings.open("model", Map.of("ANTHROPIC_API_KEY", "other-key")));
+        assertThrows(IllegalArgumentException.class,
+                () -> settings.open(null, Map.of("OPENAI_API_KEY", "stub")));
+        assertEquals("openai/demo", settings.open("demo", Map.of("OPENAI_API_KEY", "stub")).modelId());
+    }
+
     @Test void rejectsBadSettingsBeforeSendingAnything() {
         for (var setting : Map.of("INTAKE_PROVIDER", "unknown", "INTAKE_READ_TIMEOUT_SECONDS", "0",
                 "INTAKE_TOKENS_PER_DAY", "-1", "INTAKE_EFFORT", "typo",

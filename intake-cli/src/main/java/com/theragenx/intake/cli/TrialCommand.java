@@ -52,7 +52,7 @@ final class TrialCommand {
             return;
         }
 
-        String modelId = option(args, "model", ClaudeProvider.DEFAULT_MODEL);
+        String modelId = args.containsOption("model") ? option(args, "model", null) : null;
         ModelProvider provider = live && inputs.stream().anyMatch(SourceDocument.Input::hasText)
                 ? liveProvider.apply(modelId) : null;
         var failures = new ArrayList<String>();
@@ -65,7 +65,7 @@ final class TrialCommand {
                 if (source.text().isPresent()) {
                     if (live) {
                         recorded = provider.stage(source, catalog);
-                        model = ClaudeProvider.PROVIDER_NAME + "/" + modelId;
+                        model = provider.modelId();
                     } else {
                         var draft = json.readTree(Path.of(option(args, "draft", null)).toFile());
                         recorded = new ModelProvider.RecordedDraft(draft, null, null);

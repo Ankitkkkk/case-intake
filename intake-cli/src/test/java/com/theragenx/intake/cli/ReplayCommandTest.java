@@ -141,6 +141,21 @@ class ReplayCommandTest {
         assertTrue(result.get("flags").toString().contains("processing_failure"));
     }
 
+    @Test void changingTheProtocolModelOrRequestSourceDoesNotReplaceGoodResults() throws IOException {
+        var source = SourceDocument.discover(inputs).getLast();
+        var record = (ObjectNode) JSON.readTree(attempt.toFile());
+        var request = ExtractionRequest.body("recorded-model", 300, "medium", source,
+                com.theragenx.intake.core.Catalog.parse(JSON.readTree(catalog.toFile())));
+        record.put("request", request.toString());
+        Files.writeString(attempt, record.deepCopy().put("provider", "openai").toString());
+        expectIntactOutput();
+        Files.writeString(attempt, record.deepCopy().put("model", "different").toString());
+        expectIntactOutput();
+        ((ObjectNode)request.at("/messages/0")).put("content", "A different report");
+        Files.writeString(attempt, record.put("request", request.toString()).toString());
+        expectIntactOutput();
+    }
+
     @Test void replayRejectsLiveOrTrialOptions() {
         for (String other : java.util.List.of("--live", "--draft=file", "--batch", "--id=demo", "--model=other")) {
             assertThrows(IllegalArgumentException.class, () -> command.run(new DefaultApplicationArguments("--replay", other)));

@@ -5,33 +5,35 @@ import java.time.Duration;
 import java.util.Map;
 
 /** Non-secret live settings. Offline commands never load these or access the API key. */
-record LiveSettings(String baseUrl, Path fixtures, ClaudeProvider.Limits limits,
+record LiveSettings(ProviderProtocol protocol, String baseUrl, Path fixtures, HttpModelProvider.Limits limits,
                     Duration readTimeout, String effort) {
     static LiveSettings from(Map<String, String> env) {
-        String provider = env.getOrDefault("INTAKE_PROVIDER", ClaudeProvider.PROVIDER_NAME);
-        if (!ClaudeProvider.PROVIDER_NAME.equals(provider)) {
-            throw new IllegalArgumentException("Unsupported INTAKE_PROVIDER. Available provider: "
-                    + ClaudeProvider.PROVIDER_NAME);
-        }
+        var protocol = ProviderProtocol.find(env.getOrDefault("INTAKE_PROVIDER", ProviderProtocol.ANTHROPIC.id));
         String effort = env.getOrDefault("INTAKE_EFFORT", ClaudeProvider.DEFAULT_EFFORT);
-        if (!ClaudeProvider.EFFORTS.contains(effort)) {
+        if (protocol == ProviderProtocol.ANTHROPIC && !ClaudeProvider.EFFORTS.contains(effort)) {
             throw new IllegalArgumentException("Unsupported INTAKE_EFFORT");
         }
-        var defaults = ClaudeProvider.DEFAULT_LIMITS;
-        var limits = new ClaudeProvider.Limits(
+        var defaults = HttpModelProvider.DEFAULT_LIMITS;
+        var limits = new HttpModelProvider.Limits(
                 positiveInt(env, "INTAKE_REQUESTS_PER_MINUTE", defaults.requestsPerMinute()),
                 positiveLong(env, "INTAKE_TOKENS_PER_MINUTE", defaults.tokensPerMinute()),
                 positiveLong(env, "INTAKE_TOKENS_PER_DAY", defaults.tokensPerDay()),
                 positiveInt(env, "INTAKE_MAX_TOKENS", defaults.outputTokens()));
         int seconds = positiveInt(env, "INTAKE_READ_TIMEOUT_SECONDS",
-                Math.toIntExact(ClaudeProvider.DEFAULT_READ_TIMEOUT.toSeconds()));
-        return new LiveSettings(env.getOrDefault("ANTHROPIC_BASE_URL", "https://api.anthropic.com"),
+                Math.toIntExact(HttpModelProvider.DEFAULT_READ_TIMEOUT.toSeconds()));
+        return new LiveSettings(protocol, env.getOrDefault(protocol.name() + "_BASE_URL", protocol.baseUrl),
                 Path.of(env.getOrDefault("INTAKE_FIXTURES", "fixtures")), limits, Duration.ofSeconds(seconds), effort);
     }
 
-    ModelProvider open(String model, String key) {
-        return ClaudeProvider.create(baseUrl, model, key, fixtures, limits,
-                ClaudeProvider.DEFAULT_CONNECT_TIMEOUT, readTimeout, effort);
+    ModelProvider open(String model, Map<String, String> env) {
+        var key = env.get(protocol.name() + "_API_KEY");
+        var client = HttpModelProvider.client(baseUrl, HttpModelProvider.DEFAULT_CONNECT_TIMEOUT, readTimeout);
+        return switch (protocol) {
+            case ANTHROPIC -> new ClaudeProvider(client, model, key, fixtures, limits, effort,
+                    Thread::sleep, System::currentTimeMillis);
+            case OPENAI -> new OpenAiProvider(client, model, key, fixtures, limits,
+                    Thread::sleep, System::currentTimeMillis);
+        };
     }
 
     private static int positiveInt(Map<String, String> env, String name, int fallback) {

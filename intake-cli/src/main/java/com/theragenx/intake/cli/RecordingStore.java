@@ -12,10 +12,16 @@ import java.util.HexFormat;
 final class RecordingStore {
     private final Path root;
     private final String credential;
+    private final ProviderProtocol protocol;
 
     RecordingStore(Path root, String credential) {
+        this(root, credential, ProviderProtocol.ANTHROPIC);
+    }
+
+    RecordingStore(Path root, String credential, ProviderProtocol protocol) {
         this.root = root;
         this.credential = credential;
+        this.protocol = protocol;
     }
 
     void validateId(String id) throws IOException {
@@ -35,11 +41,11 @@ final class RecordingStore {
         String digest = digest(src.text().orElseThrow());
         Path dir = Files.createDirectories(root.resolve("extract").resolve(id).resolve(digest));
         var record = ExtractionRequest.JSON.createObjectNode().put("operation","extract")
-                .put("source_id",id).put("source_digest",digest).put("provider",ClaudeProvider.PROVIDER_NAME)
-                .put("model",clean(model)).put("request",clean(request));
+                .put("source_id",id).put("source_digest",digest).put("provider",protocol.id)
+                .put("model",redact(model)).put("request",redact(request));
         if (status == null) record.put("transport_failure","Transport failure");
         else {
-            String body = clean(response);
+            String body = redact(response);
             record.put("status",status).put("response",body).put("response_digest", digest(body));
         }
         return publish(dir,record);
@@ -62,12 +68,18 @@ final class RecordingStore {
         if (record == null || !id.equals(record.path("source_id").textValue())
                 || !digest.equals(record.path("source_digest").textValue())
                 || !"extract".equals(record.path("operation").textValue())
-                || !ClaudeProvider.PROVIDER_NAME.equals(record.path("provider").textValue())
+                || !record.path("provider").isTextual()
                 || !record.path("model").isTextual() || record.get("model").asText().isBlank()
                 || !record.path("attempt").isInt() || number < 1 || number != record.get("attempt").intValue()
                 || !record.path("status").isInt() || record.get("status").intValue() != 200
                 || !record.path("request").isTextual() || !record.path("response").isTextual()) {
             throw new IOException("Invalid recording metadata for " + id);
+        }
+        try {
+            ProviderProtocol.find(record.get("provider").textValue())
+                    .verifyRequest(record, source.text().orElseThrow());
+        } catch (IllegalArgumentException unsupported) {
+            throw new IOException("Unknown recorded provider for " + id);
         }
         if (record.has("response_digest") && !digest(record.get("response").textValue()).equals(record.get("response_digest").textValue())) {
             throw new IOException("Damaged response for " + id);
@@ -100,5 +112,5 @@ final class RecordingStore {
         } finally { Files.deleteIfExists(tmp); }
     }
 
-    private String clean(String text) { return text.replace(credential,"[redacted]"); }
+    String redact(String text) { return text.replace(credential,"[redacted]"); }
 }

@@ -28,7 +28,6 @@ public class IntakeCli {
 
     @Bean
     TrialCommand trialCommand() {
-        return new TrialCommand(model -> LiveSettings.from(System.getenv())
-                .open(model, System.getenv("ANTHROPIC_API_KEY")));
+        return new TrialCommand(model -> LiveSettings.from(System.getenv()).open(model, System.getenv()));
     }
 }

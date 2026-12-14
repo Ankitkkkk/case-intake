@@ -47,7 +47,7 @@ New fields and values that fail the new rules become `unknown` with a reason. Re
 
 ## Run with a key
 
-**Live mode sends report text and the catalog to Anthropic and can incur charges.** Set `ANTHROPIC_API_KEY` in the process environment using your secret manager. Keep it out of the repository and the command line. The example writes to separate, ignored directories to preserve the supplied run.
+**Live mode sends report text and the catalog to the selected provider and can incur charges.** For the default Anthropic adapter, set `ANTHROPIC_API_KEY` in the process environment using your secret manager. Keep credentials out of the repository and the command line. The example writes to separate, ignored directories to preserve the supplied run.
 
 ```sh
 ./mvnw -pl intake-cli -am package
@@ -73,11 +73,18 @@ The CLI tries at most three times per report. A persistent coverage failure save
 
 ### Live settings
 
-`INTAKE_PROVIDER` defaults to `anthropic`, the installed adapter. Override the model with `--model=ID`. Only set `ANTHROPIC_BASE_URL` for a trusted compatible endpoint because it receives the credential. Limits apply within one provider instance shared by the batch. Starting another process resets the counters.
+| `INTAKE_PROVIDER` | Credential | Model | Base URL override |
+| --- | --- | --- | --- |
+| `anthropic` (default) | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` or `--model=ID` | `ANTHROPIC_BASE_URL` |
+| `openai` | `OPENAI_API_KEY` | Supply `--model=ID` | `OPENAI_BASE_URL` (include the API version path) |
+
+To switch, set `INTAKE_PROVIDER=openai` and `OPENAI_API_KEY` in the environment and add `--model=ID` to the batch command. Choose a Chat Completions endpoint and model that accept strict JSON schema output and `max_completion_tokens`. The adapter posts to `/chat/completions` relative to the base URL, which defaults to `https://api.openai.com/v1`. Only use trusted endpoints because they receive the credential and report.
+
+Replay chooses the response format from each recording independently of the current environment. Rate limits apply within one provider instance shared by the batch. Starting another process resets the counters.
 
 | Environment variable | Default | Meaning |
 | --- | --- | --- |
-| `INTAKE_EFFORT` | `medium` | Model effort |
+| `INTAKE_EFFORT` | `medium` | Anthropic model effort |
 | `INTAKE_MAX_TOKENS` | 32000 | Maximum completion per attempt |
 | `INTAKE_READ_TIMEOUT_SECONDS` | 600 | Response timeout |
 | `INTAKE_REQUESTS_PER_MINUTE` | 30 | Includes retries |

@@ -60,10 +60,11 @@ final class ReplayCommand {
     private static JsonNode rebuild(SourceDocument source, Catalog catalog, Path fixtures) throws IOException {
         if (source.text().isEmpty()) return CaseAssembler.assemble(source, catalog, null, null);
         var record = RecordingStore.selected(fixtures, source);
-        String model = record.get("provider").asText() + "/" + record.get("model").asText();
+        var protocol = ProviderProtocol.find(record.get("provider").textValue());
+        String model = protocol.id + "/" + record.get("model").asText();
         JsonNode draft = null;
         try {
-            draft = ClaudeProvider.parseResponse(record.get("response").textValue());
+            draft = protocol.parse(record.get("response").textValue());
         } catch (ModelProvider.InvalidResponseException terminal) {
             // A selected refusal or truncation was published as a flagged document.
         } catch (IOException malformed) {

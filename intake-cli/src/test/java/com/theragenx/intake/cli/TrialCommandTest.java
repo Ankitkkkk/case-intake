@@ -79,7 +79,7 @@ class TrialCommandTest {
             var result = json.readTree(output.resolve(id + ".json").toFile());
             assertEquals("unsupported_format", result.at("/flags/0").textValue());
         }
-        assertEquals("anthropic/fake", json.readTree(output.resolve("z.json").toFile()).get("model").textValue());
+        assertFalse(json.readTree(output.resolve("z.json").toFile()).has("model"));
     }
 
     @Test void batchOfScansDoesNotNeedCredentials() throws Exception {

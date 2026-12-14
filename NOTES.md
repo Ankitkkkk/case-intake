@@ -48,7 +48,7 @@ The working diagnosis supports pancytopenia, oral mucositis and neutropenic seps
 
 ## Recording, retries and replay
 
-- The Anthropic adapter budgets one token per UTF-8 request byte plus the maximum completion before each attempt. This deliberately overestimates typical use. A batch shares its request, minute-token and UTC-day counters. These are process-local limits.
+- Both adapters budget one token per UTF-8 request byte plus the maximum completion before each attempt. This deliberately overestimates typical use. A batch shares its request, minute-token and UTC-day counters. These are process-local limits.
 - There are at most three attempts per report. Transport errors, HTTP 408, temporary 429 and server errors can retry. The adapter honors `Retry-After` when available, otherwise it waits one then two seconds. A daily quota error stops further spending for the day in that instance. Refusals and truncations produce flagged output.
 - Malformed responses can retry. The draft schema alone cannot enforce exactly one entry per field. Live selection also checks each qualifying candidate for missing, repeated or extra IDs. If the last response is still incomplete, the CLI publishes that partial result with explanatory unknowns, marks the attempt selected and exits nonzero. The final S04 recording covers all 16 fields.
 - Each attempt is stored under the source ID and text digest. A `selected` marker identifies the raw response that produced the output. Replay verifies the selected metadata and response checksum, then runs the parser, assembler and schema checks locally. Rechecking live coverage against a changed catalog would reject old recordings, so replay projects them onto the current definitions instead. The entire result set is staged before replacement.
@@ -66,7 +66,7 @@ A deterministic rule lets replay recompute links after a catalog change without 
 - The UI groups fields and chooses edit controls from the active catalog. “At risk” includes uncertain results and invalid evidence. Selecting a field reveals its quotes, and a shared passage lets the reviewer choose a field.
 - Decisions are local to one server. A saved decision is tied to the source text, patient index and label, and original field result. Changed inputs can invalidate decisions. Edits are checked against the active catalog. Quotes continue to support the original extraction. There is no new evidence trail for reviewer edits, user authentication or multi-server coordination.
 - S03 is an image-only PDF. It is flagged `unsupported_format` with no cases. OCR and vision processing are absent.
-- Only the Anthropic adapter is implemented behind `ModelProvider`. A different provider protocol needs another adapter. Live results vary between runs, even with the same prompt. Replay fixes the response for reproducibility.
+- `INTAKE_PROVIDER` selects Anthropic Messages or OpenAI-compatible Chat Completions behind `ModelProvider`. The latter was tested with simulated responses only. All supplied recordings use Anthropic. Live results vary between runs, even with the same prompt. Replay fixes the response for reproducibility.
 - The optional UI recording is omitted.
 
 ## AI use and design prompt

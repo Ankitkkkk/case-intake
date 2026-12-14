@@ -32,9 +32,13 @@ final class ExtractionRequest {
             values and none for basis and confidence. Cap derived confidence at medium.
             """;
 
+    static String instructions(Catalog catalog) {
+        return RULES + "\nTrusted catalog:\n" + catalog.json();
+    }
+
     static ObjectNode body(String model, int maxTokens, String effort, SourceDocument source, Catalog catalog) {
         var body = JSON.createObjectNode().put("model", model).put("max_tokens", maxTokens)
-                .put("system", RULES + "\nTrusted catalog:\n" + catalog.json());
+                .put("system", instructions(catalog));
         body.putArray("messages").addObject().put("role","user").put("content", source.text().orElseThrow());
         body.putObject("output_config").put("effort",effort).putObject("format").put("type","json_schema").set("schema",schema(catalog));
         return body;

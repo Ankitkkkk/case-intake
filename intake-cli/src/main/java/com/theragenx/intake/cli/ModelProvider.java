@@ -15,6 +15,9 @@ public interface ModelProvider {
 
     record RecordedDraft(JsonNode draft, Path attempt, InvalidResponseException failure) {}
 
+    /** Provider/model recorded in the output, absent for an anonymous synthetic provider. */
+    default String modelId() { return null; }
+
     default RecordedDraft stage(SourceDocument source, Catalog catalog) throws IOException {
         try {
             return new RecordedDraft(extract(source, catalog), null, null);
