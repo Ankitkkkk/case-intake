@@ -102,6 +102,33 @@ class ReplayCommandTest {
         }
     }
 
+    @Test void preservesFinderMetadataWhileReplacingGeneratedFiles() throws IOException {
+        var metadata = Files.writeString(out.resolve(".DS_Store"), "Finder metadata");
+        replay();
+        assertEquals("Finder metadata", Files.readString(metadata));
+        assertFalse(Files.exists(out.resolve("previous.json")));
+    }
+
+    @Test void regeneratesTruncatedReportsAndIndexOnlyAtCurrentTargetPaths() throws IOException {
+        Files.writeString(out.resolve("demo.json"), "{");
+        Files.writeString(out.resolve("S03.json"), "");
+        Files.writeString(out.resolve("duplicates.json"), "{\"groups\":[");
+        assertEquals(1, replay().path("cases").size());
+        assertTrue(JSON.readTree(out.resolve("duplicates.json").toFile()).path("groups").isArray());
+        assertTrue(JSON.readTree(out.resolve("S03.json").toFile()).path("cases").isEmpty());
+    }
+
+    @Test void refusalNamesDamagedForeignFilesAndProtectsValidNonOutputsEvenAtTargetPaths() throws IOException {
+        Path other = Files.writeString(out.resolve("other.json"), "{");
+        var error = assertThrows(IOException.class, this::replay);
+        assertTrue(error.getMessage().contains("other.json"), error::getMessage);
+        assertEquals("{", Files.readString(other));
+        Files.delete(other);
+        Path collision = Files.copy(catalog, out.resolve("demo.json"));
+        assertThrows(IOException.class, this::replay);
+        assertEquals(-1, Files.mismatch(catalog, collision));
+    }
+
     @Test void replayNeverDeletesUnrelatedJsonAlongsideOldOutputs() throws IOException {
         var foreign = Files.copy(catalog, out.resolve("field_catalog.json"));
         assertThrows(IOException.class, this::replay);

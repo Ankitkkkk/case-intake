@@ -7,6 +7,7 @@ import com.theragenx.intake.core.SourceDocument;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +40,7 @@ final class ReplayCommand {
             }
             OutputWriter.writeDuplicates(stage, DuplicateIndex.build(catalog, results));
             if (Files.exists(out)) {
-                checkOutputDirectory(out);
+                checkOutputDirectory(out, stage);
                 Files.move(out, previous, ATOMIC_MOVE);
             }
             try {
@@ -75,9 +76,17 @@ final class ReplayCommand {
         return CaseAssembler.assemble(source, catalog, draft, model);
     }
 
-    private static void checkOutputDirectory(Path directory) throws IOException {
+    private static void checkOutputDirectory(Path directory, Path stage) throws IOException {
         try (var files = Files.list(directory)) {
-            for (var file : files.toList()) OutputWriter.requireOutput(file);
+            for (var file : files.toList()) {
+                Path replacement = stage.resolve(file.getFileName());
+                if (file.endsWith(".DS_Store") && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                    Files.copy(file, replacement, LinkOption.NOFOLLOW_LINKS);
+                } else {
+                    // Only recover a truncated file if this replay already staged its replacement.
+                    OutputWriter.requireOutput(file, Files.isRegularFile(replacement, LinkOption.NOFOLLOW_LINKS));
+                }
+            }
         }
     }
 

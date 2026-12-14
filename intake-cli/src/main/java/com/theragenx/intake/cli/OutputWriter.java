@@ -1,5 +1,6 @@
 package com.theragenx.intake.cli;
 
+import com.fasterxml.jackson.core.io.JsonEOFException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
@@ -40,10 +41,17 @@ final class OutputWriter {
     }
 
     /** Match both the filename and the output schema before replacing or removing existing data. */
-    static void requireOutput(Path file) throws IOException {
+    static void requireOutput(Path file, boolean recoverTruncation) throws IOException {
         String name = file.getFileName().toString();
         if (name.endsWith(".json") && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-            var previous = ExtractionRequest.JSON.readTree(file.toFile());
+            JsonNode previous;
+            try {
+                previous = ExtractionRequest.JSON.readTree(file.toFile());
+            } catch (IOException failure) {
+                if (recoverTruncation && failure instanceof JsonEOFException) return;
+                throw new IOException("Cannot validate existing output " + file, failure);
+            }
+            if (recoverTruncation && (previous == null || previous.isMissingNode())) return;
             boolean index = name.equals("duplicates.json");
             if (previous != null && (index || name.equals(previous.path("document_id").asText() + ".json"))
                     && (index ? DUPLICATES : SCHEMA).validate(previous).isEmpty()) return;
@@ -54,7 +62,7 @@ final class OutputWriter {
     private static void writeValidated(Path target, JsonNode result, Path attempt, Schema schema) throws IOException {
         var errors = schema.validate(result);
         if (!errors.isEmpty()) throw new IllegalArgumentException("Invalid output: " + errors.getFirst());
-        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) requireOutput(target);
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) requireOutput(target, false);
 
         Path directory = Files.createDirectories(target.toAbsolutePath().getParent());
         Path temporary = Files.createTempFile(directory, ".extraction-", ".tmp");
