@@ -25,6 +25,7 @@ export interface Patient { case_index: number, label?: string, fields: Record<st
 export interface Decision { action: 'accept' | 'reject' | 'edit', value?: Value }
 export type Decisions = Record<number, Record<string, Decision>>
 export interface Detail {
+  duplicates?: { document_ids: string[], case_indices?: Record<string, number>, confidence?: string, reason?: string }[]
   decisions?: Decisions
   id: string
   title: string

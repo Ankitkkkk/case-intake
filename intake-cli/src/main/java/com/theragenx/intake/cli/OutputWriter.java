@@ -11,16 +11,17 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 final class OutputWriter {
-    private static final Schema SCHEMA = loadSchema();
+    private static final Schema SCHEMA = loadSchema("extraction.schema.json");
+    private static final Schema DUPLICATES = loadSchema("duplicates.schema.json");
 
     private OutputWriter() {}
 
-    private static Schema loadSchema() {
-        try (var input = OutputWriter.class.getResourceAsStream("/extraction.schema.json")) {
-            if (input == null) throw new IllegalStateException("Missing extraction.schema.json");
+    private static Schema loadSchema(String name) {
+        try (var input = OutputWriter.class.getResourceAsStream("/" + name)) {
+            if (input == null) throw new IllegalStateException("Missing " + name);
             return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_7).getSchema(input);
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot read extraction.schema.json", e);
+            throw new IllegalStateException("Cannot read " + name, e);
         }
     }
 
@@ -29,8 +30,17 @@ final class OutputWriter {
     }
 
     static void write(Path target, JsonNode result, Path attempt) throws IOException {
-        var errors = SCHEMA.validate(result);
-        if (!errors.isEmpty()) throw new IllegalArgumentException("Invalid extraction: " + errors.getFirst());
+        if (target.endsWith("duplicates.json")) throw new IllegalArgumentException("Reserved document ID: duplicates");
+        writeValidated(target, result, attempt, SCHEMA);
+    }
+
+    static void writeDuplicates(Path directory, JsonNode groups) throws IOException {
+        writeValidated(directory.resolve("duplicates.json"), groups, null, DUPLICATES);
+    }
+
+    private static void writeValidated(Path target, JsonNode result, Path attempt, Schema schema) throws IOException {
+        var errors = schema.validate(result);
+        if (!errors.isEmpty()) throw new IllegalArgumentException("Invalid output: " + errors.getFirst());
 
         Path directory = Files.createDirectories(target.toAbsolutePath().getParent());
         Path temporary = Files.createTempFile(directory, ".extraction-", ".tmp");

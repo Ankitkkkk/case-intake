@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
@@ -27,14 +28,17 @@ final class ReplayCommand {
         Path previous = work.resolve("previous");
         try {
             Files.createDirectory(stage);
+            var results = new ArrayList<JsonNode>();
             for (var input : inputs) {
                 try {
                     var result = rebuild(input.read(), catalog, fixtures);
                     OutputWriter.write(stage.resolve(input.id() + ".json"), result);
+                    results.add(result);
                 } catch (IOException failure) {
                     throw new IOException("Cannot replay " + input.id() + ": " + failure.getMessage(), failure);
                 }
             }
+            OutputWriter.writeDuplicates(stage, DuplicateIndex.build(catalog, results));
             if (Files.exists(out)) {
                 checkOutputDirectory(out);
                 Files.move(out, previous, ATOMIC_MOVE);

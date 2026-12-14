@@ -1,0 +1,11 @@
+{
+  "groups" : [ {
+    "document_ids" : [ "S01", "S02" ],
+    "case_indices" : {
+      "S01" : 0,
+      "S02" : 0
+    },
+    "confidence" : "high",
+    "reason" : "Both reports describe EW, age 81, female. Both give digoxin from 2026-01-05, with onset on 2026-02-13. Shared reactions include bradycardia, dizziness, nausea."
+  } ]
+}

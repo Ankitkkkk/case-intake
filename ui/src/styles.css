@@ -159,3 +159,46 @@ mark[role=button]:hover { background: #b2eddb }
   header .wrap > span::after { content: 'Local review'; font-size: 13px }
   .progress { font-size: 12px }
 }
+
+/* Compare the originals above a single aligned list. */
+.document-nav { flex-wrap: wrap; gap: 8px }
+.document-nav select { max-width: min(34%, 400px) }
+.match-link { font-weight: 600; color: var(--accent) }
+.comparison { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+.compare-intro { display: grid; grid-template-columns: auto 1fr; gap: 2px 24px; margin-block: 13px }
+.compare-intro h1 { font-size: 24px; letter-spacing: -.025em }
+.compare-intro p { font-size: 14px; margin: 0; grid-row: 1/3; grid-column: 2; align-self: center }
+.compare-sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-height: 145px; flex: 1 }
+.compare-sources > section, .compare-grid {
+  border: 1px solid #cbdcdd; border-radius: 10px; background: white; overflow: hidden }
+.compare-sources > section { display: flex; flex-direction: column }
+.compare-sources .pane-title { padding: 10px 16px; min-height: 46px; font-size: 15px }
+.compare-sources a { color: var(--accent); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.compare-sources .source-text { padding: 16px 22px; font-size: 16px }
+.compare-grid { flex: 1.06; min-height: 170px; margin-top: 12px; overflow-y: auto; overscroll-behavior: contain }
+.compare-row { width: 100%; max-width: none; display: grid; grid-template-columns: 19fr 34fr 34fr 13fr;
+  text-align: left; align-items: start; color: inherit; gap: 8px; font-weight: 400; font-size: 14px;
+  padding: 10px 18px; border: none; border-radius: 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; scroll-margin-top: 50px }
+.compare-row[aria-pressed=true] { background: #e5f7f1; box-shadow: inset 4px 0 #16846f }
+.compare-row:focus-visible { outline-offset: -3px }
+.comparison-head { background: #214d51; color: white; font-weight: 600; position: sticky; top: 0; z-index: 1 }
+.compare-grid h3 { font-size: 14px; font-weight: 600; letter-spacing: 0; margin: 0; padding: 6px 18px; background: #edf3f3 }
+.compare-row .badge { justify-self: start }
+.badge.match { color: #196048; background: #cff2e4 }
+.badge.different { color: #854310; background: #ffedcc }
+@media (max-width: 720px) {
+  .document-nav select { min-width: 100px; max-width: none }
+  .document-nav button { max-width: none }
+  .compare-intro { display: block }
+  .compare-intro p { margin-top: 5px }
+  .compare-sources { gap: 6px; flex: none; height: 34dvh }
+  .compare-sources .source-text { font-size: 14px; padding: 10px }
+  .compare-sources .pane-title { padding: 7px 9px }
+  .compare-sources select { max-width: 100%; padding: 4px }
+  .compare-grid { flex: none; height: 50dvh }
+  .compare-row { padding: 10px; font-size: 13px; grid-template-columns: repeat(2,minmax(0, 1fr)) }
+  .compare-row .badge, .comparison-head span:last-child { grid-area: 1/2; justify-self: end }
+  .compare-row strong { grid-row: 2 }
+  .comparison-head span:nth-child(2), .comparison-head span:nth-child(3) { grid-row: 2 }
+  .compare-row { scroll-margin-top: 70px }
+}

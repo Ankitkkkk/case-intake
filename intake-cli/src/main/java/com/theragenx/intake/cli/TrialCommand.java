@@ -56,35 +56,42 @@ final class TrialCommand {
         ModelProvider provider = live && inputs.stream().anyMatch(SourceDocument.Input::hasText)
                 ? liveProvider.apply(modelId) : null;
         var failures = new ArrayList<String>();
+        var published = new ArrayList<JsonNode>();
         for (var input : inputs) {
             try {
                 var source = input.read();
-                if (source.text().isEmpty()) {
-                    publish(out, source, catalog, null, null);
-                } else if (live) {
-                    publish(out, source, catalog, provider.stage(source, catalog), ClaudeProvider.PROVIDER_NAME + "/" + modelId);
-                } else {
-                    var draft = json.readTree(Path.of(option(args, "draft", null)).toFile());
-                    publish(out, source, catalog, new ModelProvider.RecordedDraft(draft, null, null), null);
+                ModelProvider.RecordedDraft recorded = null;
+                String model = null;
+                if (source.text().isPresent()) {
+                    if (live) {
+                        recorded = provider.stage(source, catalog);
+                        model = ClaudeProvider.PROVIDER_NAME + "/" + modelId;
+                    } else {
+                        var draft = json.readTree(Path.of(option(args, "draft", null)).toFile());
+                        recorded = new ModelProvider.RecordedDraft(draft, null, null);
+                    }
                 }
+                var result = CaseAssembler.assemble(source, catalog, recorded == null ? null : recorded.draft(), model);
+                Path target = out.resolve(source.id() + ".json");
+                OutputWriter.write(target, result, recorded == null ? null : recorded.attempt());
+                // Replay includes published partial results even when the command reports a failure.
+                published.add(result);
+                reportPublished(source, recorded, result, target);
             } catch (IOException | IllegalStateException | IllegalArgumentException failure) {
                 if (!batch || Thread.currentThread().isInterrupted()) throw failure;
                 failures.add(input.id());
                 System.err.println(input.id() + " failed: " + failure.getMessage());
             }
         }
+        if (batch) OutputWriter.writeDuplicates(out, DuplicateIndex.build(catalog, published));
         if (!failures.isEmpty()) {
             throw new IllegalStateException("Failed documents: " + String.join(", ", failures));
         }
     }
 
-    private static void publish(Path out, SourceDocument source, Catalog catalog,
-                                ModelProvider.RecordedDraft recorded, String model) throws IOException {
-        JsonNode draft = recorded == null ? null : recorded.draft();
-        var result = CaseAssembler.assemble(source, catalog, draft, model);
-        Path target = out.resolve(source.id() + ".json");
-        OutputWriter.write(target, result, recorded == null ? null : recorded.attempt());
-        if (recorded != null && recorded.failure() != null && draft != null) {
+    private static void reportPublished(SourceDocument source, ModelProvider.RecordedDraft recorded,
+                                        JsonNode result, Path target) {
+        if (recorded != null && recorded.failure() != null && recorded.draft() != null) {
             throw new IllegalStateException(source.id() + ": " + recorded.failure().getMessage()
                     + ". Partial output saved to " + target, recorded.failure());
         }

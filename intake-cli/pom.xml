@@ -38,7 +38,10 @@
     <resources>
       <resource>
         <directory>../schema</directory>
-        <includes><include>extraction.schema.json</include></includes>
+        <includes>
+          <include>extraction.schema.json</include>
+          <include>duplicates.schema.json</include>
+        </includes>
       </resource>
     </resources>
     <plugins>
