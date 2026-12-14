@@ -65,16 +65,12 @@ public final class EvidenceResolver {
         return false;
     }
 
-    private List<Span> matches(String query, boolean exact, boolean wholeTokens) {
-        String needle = exact ? query : normalize(query, null).strip();
-        String text = exact ? source : normalized;
+    private List<Span> matches(String needle, boolean wholeTokens) {
         var result = new ArrayList<Span>();
-        if (!needle.isEmpty()) {
-            for (int i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) {
-                int end = i + needle.length();
-                Span span = exact ? new Span(i, end) : new Span(boundaries.get(i), boundaries.get(end));
-                if (!wholeTokens || (!insideToken(span.start) && !insideToken(span.end))) result.add(span);
-            }
+        if (needle.isEmpty()) return result;
+        for (int i = normalized.indexOf(needle); i >= 0; i = normalized.indexOf(needle, i + 1)) {
+            var span = new Span(boundaries.get(i), boundaries.get(i + needle.length()));
+            if (!wholeTokens || (!insideToken(span.start) && !insideToken(span.end))) result.add(span);
         }
         return result;
     }
@@ -84,12 +80,10 @@ public final class EvidenceResolver {
         int significantEnd = needle.length();
         while (significantEnd > 0 && needle.charAt(significantEnd - 1) == '.') significantEnd--;
         if (needle.codePointCount(0, significantEnd) < 3) return Optional.empty();
-        var candidates = matches(quote, true, true);
-        if (candidates.isEmpty()) candidates = matches(quote, false, true);
+        // Differences in case or line wrapping alone must not pick one patient over another.
+        var candidates = matches(needle, true);
         if (candidates.size() > 1) {
-            var contexts = matches(context, true, false);
-            if (contexts.isEmpty()) contexts = matches(context, false, false);
-            final var scope = contexts;
+            var scope = matches(normalize(context, null).strip(), false);
             candidates = candidates.stream().filter(span -> scope.stream()
                     .anyMatch(c -> c.start <= span.start && c.end >= span.end)).toList();
         }

@@ -64,6 +64,22 @@ class GroundingTest {
         assertEquals(2, resolver.resolve("rash", "rash first").orElseThrow().path("start").asInt());
     }
 
+    @Test void contextCanIdentifyAnotherPatientsDifferentlyFormattedQuote() {
+        String text = "First patient denied rash. Second patient developed RASH.";
+        var resolver = new EvidenceResolver(text);
+        var span = resolver.resolve("rash", "Second patient developed rash.").orElseThrow();
+        assertEquals(text.indexOf("RASH"), span.get("start").asInt());
+        assertEquals("RASH", span.get("quote").asText());
+        assertTrue(resolver.resolve("rash", "").isEmpty());
+        assertTrue(resolver.resolve("rash", "rash").isEmpty());
+        var repeated = new EvidenceResolver("One: developed rash. Two: developed RASH.");
+        assertTrue(repeated.resolve("rash", "developed rash").isEmpty());
+
+        var doses = new EvidenceResolver("First patient: 100 mg. Second patient: 100\r\nmg.");
+        assertEquals("100\r\nmg", doses.resolve("100 mg", "Second patient: 100 mg.")
+                .orElseThrow().get("quote").asText());
+    }
+
     @Test void matchesWholeWordsAndNumbersOnly() {
         for (String source : java.util.List.of("digoxin 0.25 mg daily", "digoxin 0,25 mg daily")) {
             var resolver = new EvidenceResolver(source);
