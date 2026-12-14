@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { display, sectionsOf, type Catalog, type Detail, type FieldResult, type Value } from './model.js'
-import { evidenceFor, Source } from './source.js'
+import { evidenceFor, Source, useFieldSelection } from './source.js'
 
 export function difference(left?: FieldResult, right?: FieldResult) {
   if (left?.status === 'conflict' || right?.status === 'conflict') return 'Conflict'
@@ -20,7 +20,7 @@ export function Comparison({ catalog, left, right }: Props) {
   }))
   const patients = docs.map((doc, i) => doc.extraction.cases[indices[i] ?? 0])
   const labels = new Map(catalog.fields.map(f => [f.id, f.label ?? f.id]))
-  const [selected, setSelected] = useState(catalog.fields[0]?.id)
+  const [selected, setSelected] = useFieldSelection(catalog.fields)
   const active = useRef<HTMLButtonElement>(null)
   const first = patients[0], second = patients[1]
   const evidence = [
@@ -52,7 +52,7 @@ export function Comparison({ catalog, left, right }: Props) {
               {doc.extraction.cases.map((c, k) => <option key={k} value={k}>Case {k + 1} · {c.label}</option>)}
             </select>}
           </div>
-          {selected && source.invalid.has(selected) && <small role="alert">Evidence does not match this source.</small>}
+          {selected && source.invalid.has(selected.id) && <small role="alert">Evidence does not match this source.</small>}
           <Source key={indices[i]} text={doc.text} evidence={source} selected={selected} labels={labels} onChoose={choose}/>
         </section>
       })}
@@ -66,8 +66,8 @@ export function Comparison({ catalog, left, right }: Props) {
         {section.fields.map(field => {
           const values = patients.map(patient => patient?.fields[field.id])
           const status = difference(values[0], values[1])
-          return <button key={field.id} className="compare-row" ref={selected === field.id ? active : null}
-            aria-pressed={selected === field.id} onClick={() => choose(field.id)}>
+          return <button key={field.id} className="compare-row" ref={selected?.id === field.id ? active : null}
+            aria-pressed={selected?.id === field.id} onClick={() => choose(field.id)}>
             <span>{field.label ?? field.id}</span>
             {values.map((result, i) => <strong key={i}>
               {result?.value !== undefined ? display(field, result.value) : result?.status ?? 'No case'}

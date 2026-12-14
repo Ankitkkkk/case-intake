@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { atRisk, display, sectionsOf, type Catalog, type Detail, type Patient, type Decision } from './model.js'
-import { Source, evidenceFor } from './source.js'
+import { Source, evidenceFor, useFieldSelection } from './source.js'
 import { DecisionEditor, shortcut } from './decisions.js'
 
 export function FieldCatalog({ catalog }: { catalog: Catalog }) {
@@ -93,13 +93,12 @@ interface DeskProps extends ReviewProps {
 
 function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps) {
   const [riskOnly, setRiskOnly] = useState(false)
-  const [focus, setFocus] = useState<string>()
   const evidence = useMemo(() => evidenceFor(document.text, patient), [document.text, patient])
   const groups = sectionsOf(catalog)
   const fields = groups.flatMap(g => g.fields)
   const risky = fields.filter(f => atRisk(patient?.fields[f.id]) || evidence.invalid.has(f.id))
   const visible = riskOnly ? risky : fields
-  const selected = visible.find(f => f.id === focus) ?? visible[0]
+  const [selected, setFocus] = useFieldSelection(visible)
   const spans = selected && patient?.fields[selected.id]?.provenance
   const activeRow = useRef<HTMLDivElement>(null)
   function choose(id: string) {
@@ -120,7 +119,8 @@ function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps
       const key = shortcut(event)
       if (!selected || !patient || (key !== 'j' && key !== 'k')) return
       event.preventDefault()
-      const next = visible[visible.indexOf(selected) + (key === 'j' ? 1 : -1)]
+      const current = visible.findIndex(field => field.id === selected.id)
+      const next = visible[current + (key === 'j' ? 1 : -1)]
       if (next) choose(next.id)
     }
     window.addEventListener('keydown', onKey)
@@ -133,7 +133,7 @@ function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps
         <span>{selected && spans?.length && !evidence.invalid.has(selected.id)
           ? spans.length + (spans.length === 1 ? ' quote' : ' quotes') : document.id}</span>
       </div>
-      <Source text={document.text} selected={selected?.id} evidence={evidence}
+      <Source text={document.text} selected={selected} evidence={evidence}
         labels={new Map(fields.map(f => [f.id, f.label ?? f.id]))} onChoose={choose}/>
     </section>
     <section className="fields">
@@ -156,7 +156,7 @@ function ReviewDesk({ document, catalog, patient, decisions, record }: DeskProps
                 const result = patient.fields[field.id]
                 const decision = decisions[field.id]
                 const edited = decision?.action === 'edit'
-                const open = field === selected
+                const open = field.id === selected?.id
                 const status = result?.status ?? 'unknown'
                 const badge = status === 'extracted' ? result?.confidence ?? 'unrated' : status
                 return <div className={'field' + (open ? ' selected' : '')} key={field.id} ref={open ? activeRow : null}>

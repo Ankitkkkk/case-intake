@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "tsc && node --test ui/test/*.test.mjs",
+    "test:browser": "npm run build && node --test ui/test/*.browser.mjs",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && esbuild ui/src/main.tsx --bundle --minify --outdir=ui/dist/site && cp ui/index.html ui/dist/site/"
   },

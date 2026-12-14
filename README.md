@@ -114,6 +114,8 @@ npm test
 npx --offline tsc --noEmit
 ```
 
+For an optional browser check, run `npm run test:browser` with Chrome installed. Set `CHROME_BIN` to use a different Chromium executable. This test runs the production UI with synthetic reports and an in-memory API, without starting the backend.
+
 Java tests use local files and simulated providers. A loopback HTTP test skips on systems that deny sockets. To exercise the CLI on a hand-written draft, use the packaged jar from setup.
 
 ```sh
