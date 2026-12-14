@@ -9,5 +9,5 @@ case "$catalog" in
 esac
 cd "$(dirname "$0")"
 . ./tools/offline-build.sh
-"$maven" -o -q -pl intake-cli -am -DskipTests package
+offline_package intake-cli
 exec "$java_bin" -jar intake-cli/target/intake-cli-0.1.0-SNAPSHOT.jar --replay "--catalog=$catalog"

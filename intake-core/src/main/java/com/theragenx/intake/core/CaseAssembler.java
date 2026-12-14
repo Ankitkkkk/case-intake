@@ -117,7 +117,7 @@ public final class CaseAssembler {
     }
 
     private static ObjectNode project(JsonNode definition, List<JsonNode> records, EvidenceResolver resolver) {
-        if (records.isEmpty()) return unknown("Missing draft field");
+        if (records.isEmpty()) return unknown("The recording does not cover this field");
         if (records.size() != 1) return unknown("Duplicate draft field");
         var record = records.getFirst();
         String note = record.path("note").asText("");

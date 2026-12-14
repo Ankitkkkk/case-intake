@@ -14,15 +14,22 @@ if ! [ "${major:-0}" -ge 21 ] || ! "$java_bin" -version >/dev/null 2>&1; then
 fi
 
 # Even with -o the wrapper downloads Maven on a cold cache. Use its installed distribution directly.
-distribution=$(sed -n 's|^distributionUrl=.*/\(apache-maven-[0-9.]*\)-bin.zip.*|\1|p' .mvn/wrapper/maven-wrapper.properties)
-maven=
-for candidate in "${MAVEN_USER_HOME:-$HOME/.m2}/wrapper/dists/$distribution"/*/bin/mvn; do
-    if [ -x "$candidate" ]; then maven=$candidate; break; fi
-done
-if [ -z "$maven" ]; then
-    if ! command -v mvn >/dev/null; then
-        echo 'Maven is not installed. Run ./mvnw package once to populate the offline cache.' >&2
+offline_package() {
+    distribution=$(sed -n 's|^distributionUrl=.*/\(apache-maven-[0-9.]*\)-bin.zip.*|\1|p' .mvn/wrapper/maven-wrapper.properties)
+    maven=mvn
+    for candidate in "${MAVEN_USER_HOME:-$HOME/.m2}/wrapper/dists/$distribution"/*/bin/mvn; do
+        if [ -x "$candidate" ]; then maven=$candidate; break; fi
+    done
+    if ! command -v "$maven" >/dev/null; then
+        echo 'Maven is missing. Run ./mvnw package once with network access.' >&2
         exit 1
     fi
-    maven=mvn
-fi
+    if ! log=$("$maven" -o -q -pl "$1" -am -DskipTests package 2>&1); then
+        case "$log" in
+            *"offline mode"*|*"has not been downloaded"*)
+                echo 'Missing Maven dependencies. Run ./mvnw package once with network access.' >&2 ;;
+            *) printf '%s\n' "$log" >&2 ;;
+        esac
+        exit 1
+    fi
+}

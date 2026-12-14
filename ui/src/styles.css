@@ -1,0 +1,70 @@
+:root {
+  font: 16px/1.5 "Segoe UI", "Liberation Sans", sans-serif;
+  color: #14363d;
+  background: #f3f7f7;
+  --muted: #506b71;
+  --line: #d8e4e4;
+  --accent: #076a5e;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, dl, dd { margin: 0 }
+.wrap { max-width: 1240px; margin: auto; padding-inline: clamp(18px, 5vw, 60px) }
+header { background: #123c40; color: white }
+header .wrap, header span, .heading, button, summary { display: flex; align-items: center }
+header .wrap { height: 72px; gap: 12px; font-size: 21px; font-weight: 650; letter-spacing: -.6px }
+header span { margin-left: auto; gap: 7px; font-size: 14px; color: #d7efe9; letter-spacing: 0; font-weight: 400 }
+main { padding-block: clamp(24px, 5vw, 48px) }
+h1 { font-size: clamp(25px, 4vw, 34px); letter-spacing: -.04em; line-height: 1.2 }
+h2 { font-size: 20px; letter-spacing: -.5px }
+h3 { font-size: 22px; letter-spacing: -.5px; margin-top: 20px }
+main > h1 { margin-block: 20px 28px }
+p { color: var(--muted); margin: 4px 0 20px }
+button, select, summary { font: inherit; color: inherit; cursor: pointer }
+button, select { border: 1px solid #bdd1cf; border-radius: 8px; padding: 8px 14px; background: white; color: var(--accent);
+  font-size: 14px; gap: 8px; font-weight: 600; max-width: 60% }
+button:hover, summary:hover { color: #004e43; background: #ebf8f4 }
+:focus-visible { outline: 3px solid #218d83; outline-offset: 2px }
+.heading { justify-content: space-between; gap: 12px }
+.heading.page { margin-bottom: 28px }
+.heading span, summary span { color: var(--muted); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums }
+.columns { display: grid; grid-template-columns: 1.75fr 1fr; gap: 24px; align-items: start }
+.panel { background: white; border: 1px solid var(--line); border-radius: 15px; min-width: 0;
+  padding: 24px 28px 12px; overflow-wrap: anywhere }
+section .heading { border-bottom: 1px solid var(--line); padding-bottom: 18px }
+.empty { text-align: center; padding: 48px 0 }
+.empty p { margin: 8px auto 0; max-width: 355px; font-size: 15px }
+code { color: #175349; background: #edf6f3; padding: 2px 4px; border-radius: 3px; font-size: .95em }
+aside p, .definition { font-size: 14px }
+details { border-top: 1px solid var(--line) }
+summary { list-style: none; padding-block: 17px; font-size: 16px; font-weight: 600 }
+summary::-webkit-details-marker { display: none }
+summary span { margin-left: auto }
+summary::after { content: ''; width: 7px; height: 7px; border: solid var(--accent); border-width: 0 2px 2px 0;
+  margin: 0 5px 4px 20px; transform: rotate(45deg) }
+details[open] summary::after { transform: rotate(225deg); margin-block: 4px 0 }
+details[open] summary { color: var(--accent) }
+.definition { padding: 12px 0; border-top: 1px dashed var(--line) }
+.definition p { margin: 6px 0 }
+small { font-size: 13px; color: var(--muted); display: block; font-weight: 400 }
+.row { width: 100%; max-width: none; border: none; border-radius: 0; padding: 18px 0; text-align: left;
+  font-size: 16px; display: grid; grid-template-columns: auto 1fr auto auto; gap: 16px; color: inherit }
+.row + .row, dl div + div { border-top: 1px solid var(--line) }
+.row b { color: var(--accent); background: #e1f6ef; padding: 4px 9px; border-radius: 5px; font-size: 14px }
+.row span:nth-last-child(2) { color: var(--muted); font-size: 14px; font-weight: 400 }
+.row span:last-child { font-size: 22px; color: var(--accent) }
+.report { grid-template-columns: 1fr 1fr }
+.report p { margin: 16px 0 }
+pre { font: 17px/1.65 Georgia, "Liberation Serif", serif; white-space: pre-wrap; overflow-wrap: anywhere }
+dl div { display: grid; grid-template-columns: 2fr 3fr; gap: 14px; padding-block: 12px; font-size: 15px }
+dt { color: var(--muted) }
+dd { font-weight: 600 }
+.flag { color: #774207; font-size: 14px }
+@media (max-width: 800px) {
+  .columns { grid-template-columns: 1fr; gap: 16px }
+  .panel { padding: 18px 18px 8px }
+  .empty { padding-block: 28px }
+  header .wrap { height: 60px }
+  .row { gap: 10px; font-size: 14px }
+  .heading.page { margin-bottom: 18px; flex-wrap: wrap }
+  button { padding: 7px 10px }
+}

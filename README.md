@@ -2,6 +2,20 @@
 
 The CLI handles single reports, live batches and offline replay. You can try it with a hand-written draft and no API key. See the [foundation plan](docs/superpowers/plans/2026-12-13-intake-foundation.md) and [full design](docs/superpowers/specs/2026-12-13-case-intake-design.md).
 
+## Start the review app
+
+Use JDK 21, Node.js 20 or later and npm. From the repository root, run **`./start.sh`** for an offline start with cached dependencies. On a fresh machine, use **`./start.sh --install`** once to download the npm and Maven packages and start the app. If you only need to prepare for replay, run `./mvnw package` once instead. Set `INTAKE_OFFLINE=1` to disallow the install option.
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Set `SERVER_PORT` to choose another port. Spring Boot serves the bundled React app and the read-only API. Neither needs a model key. Stop the server with Ctrl+C.
+
+| Endpoint | Contents |
+|---|---|
+| `GET /api/catalog` | Active field definitions, sections, options and rules |
+| `GET /api/documents` | Published reports in ID order with titles, case counts and flags |
+| `GET /api/documents/{id}` | Source text, text availability, extraction and any duplicate groups |
+
+The app pairs inputs under `documents/` with matching files under `out/`. The list is empty until outputs are present. Refresh after replay. Set `INTAKE_CATALOG` when using a replacement catalog. Decisions and review progress start empty. Editing and comparison are future work.
+
 ## Run the offline example
 
 Use JDK 21 and set `JAVA_HOME` to that installation. Run the commands from the repository root. The Maven wrapper needs network access on the first build to install Maven and any missing dependencies. With a populated cache, add `-o` to the Maven commands.
@@ -16,6 +30,12 @@ Use JDK 21 and set `JAVA_HOME` to that installation. Run the commands from the r
 ```
 
 Open `intake-cli/target/demo/demo.json`. The example has one synthetic patient, four extracted fields and twelve unknown fields under the supplied catalog. The initial emoji lets you check that the saved offsets count Unicode code points. The draft contains model-shaped data, so this example tests validation and evidence placement without measuring model accuracy.
+
+To inspect this example in the browser, stop any running instance and use the following command.
+
+```sh
+INTAKE_DOCUMENTS=intake-cli/src/test/resources/trial INTAKE_OUT=intake-cli/target/demo ./start.sh
+```
 
 The ID is the filename stem. Input discovery walks `documents/` by default, uses UTF-8 text when a matching PDF exists and flags a PDF alone as `unsupported_format`. The CLI accepts `--catalog=PATH` and `--out=DIR`, defaulting to `catalog/field_catalog.json` and `out/`. It validates the completed document against [the supplied schema](schema/extraction.schema.json) before atomically replacing the output.
 
@@ -69,5 +89,5 @@ The following environment settings apply to live text extractions. The adapter r
 
 - [intake-core](intake-core/src/main/java/com/theragenx/intake/core) discovers sources, reads the runtime catalog, resolves quotes and assembles cases.
 - [intake-cli](intake-cli/src/main/java/com/theragenx/intake/cli) builds structured requests, records responses and publishes schema-checked output.
-- [intake-api](intake-api/pom.xml) establishes the Spring web module and its dependency on the shared core.
-- [ui](ui/src/evidence.ts) provides the TypeScript evidence utilities for the future React reviewer.
+- [intake-api](intake-api/src/main/java/com/theragenx/intake/api) serves the review endpoints and static files without the CLI.
+- [ui](ui/src/main.tsx) displays the field catalog, published reports, source text and case fields.

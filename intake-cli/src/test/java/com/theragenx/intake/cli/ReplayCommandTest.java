@@ -80,6 +80,7 @@ class ReplayCommandTest {
         var fields = result.at("/cases/0/fields");
         assertEquals(4, fields.size());
         assertFalse(fields.has("suspect_drug_name"));
+        assertEquals("The recording does not cover this field", fields.at("/new_field/note").asText());
         assertEquals("rash", fields.at("/event_terms/value/0").textValue());
         for (String id : java.util.List.of("new_field", "reporter_type", "patient_age_years")) {
             assertEquals("unknown", fields.path(id).path("status").textValue());
