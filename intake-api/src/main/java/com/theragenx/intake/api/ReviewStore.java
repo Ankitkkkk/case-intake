@@ -38,6 +38,11 @@ final class ReviewStore {
 
     record Update(JsonNode decision, int reviewedFields, int totalFields) {}
 
+    // Decode the original bytes. Spring's default tree conversion would already have lost duplicate keys.
+    JsonNode parseRequest(byte[] body) throws IOException {
+        return reader.readValue(body);
+    }
+
     static int reviewed(JsonNode decisions) {
         return decisions.valueStream().mapToInt(JsonNode::size).sum();
     }

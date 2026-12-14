@@ -104,10 +104,17 @@ class ReviewController {
                 data, decisions, matching(duplicateGroups(), id), reviews.revision(source, data, catalog)));
     }
 
-    @PatchMapping("/documents/{id}/cases/{index}/fields/{field}")
+    @PatchMapping(path = "/documents/{id}/cases/{index}/fields/{field}",
+            consumes = {"application/json", "application/*+json"})
     ResponseEntity<?> decide(@PathVariable String id, @PathVariable int index, @PathVariable String field,
                              @RequestHeader(name = "X-Review-Revision", required = false) String revision,
-                             @RequestBody JsonNode request) throws IOException {
+                             @RequestBody byte[] body) throws IOException {
+        JsonNode request;
+        try {
+            request = reviews.parseRequest(body);
+        } catch (IOException malformed) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Send one JSON object with unique keys."));
+        }
         var source = source(id);
         var data = extraction(source);
         var catalog = activeCatalog();

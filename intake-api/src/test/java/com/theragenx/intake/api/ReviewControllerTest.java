@@ -199,6 +199,22 @@ class ReviewControllerTest {
         assertEquals(RESULT, Files.readString(output.resolve("A.json")));
     }
 
+    @Test void malformedJsonCannotReplaceAnExistingDecision() throws Exception {
+        publish();
+        decide(FIELD, "{\"action\":\"edit\",\"value\":\"keep\"}").andExpect(status().isOk());
+        var file = root.resolve("reviews/A.json");
+        var before = Files.readString(file);
+        for (var body : java.util.List.of("{\"action\":\"accept\"} trailing",
+                "{\"action\":\"reject\"}{\"action\":\"accept\"}",
+                "{\"action\":\"accept\",\"action\":\"reject\"}",
+                "{\"action\":\"edit\",\"value\":\"one\",\"value\":\"two\"}",
+                "{\"action\":\"accept\"", "null", "  ")) {
+            decide(FIELD, body).andExpect(status().isBadRequest());
+            assertEquals(before, Files.readString(file));
+        }
+        mvc.perform(get("/api/documents/A")).andExpect(jsonPath("$.decisions['0'].custom.value").value("keep"));
+    }
+
     @Test void validatesEditsAndOnlyKeepsDecisionsValidForThisField() throws Exception {
         publish();
         for (String body : java.util.List.of("{}", "{\"action\":\"edit\"}", "{\"action\":\"edit\",\"value\":32}",
